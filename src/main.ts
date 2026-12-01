@@ -128,6 +128,10 @@ function newTab() {
     if (!(e.target as HTMLElement).isContentEditable) selectTab(tab);
   });
   button.querySelector(".name")!.addEventListener("dblclick", () => renameTab(tab));
+  button.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    showMenu(e, [{ label: t("renameAction"), run: () => renameTab(tab) }]);
+  });
   button.querySelector("button")!.addEventListener("click", (e) => {
     e.stopPropagation();
     closeTab(tab);
@@ -139,6 +143,30 @@ function newTab() {
   tab.focused = p;
   p.el.classList.add("focused");
   selectTab(tab);
+}
+
+const menu = document.createElement("div");
+menu.className = "context-menu";
+menu.hidden = true;
+document.body.append(menu);
+window.addEventListener("pointerdown", (e) => menu.contains(e.target as Node) || (menu.hidden = true), true);
+window.addEventListener("blur", () => (menu.hidden = true));
+
+function showMenu(e: MouseEvent, items: { label: string; run: () => void }[]) {
+  menu.replaceChildren(
+    ...items.map(({ label, run }) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = () => {
+        menu.hidden = true;
+        run();
+      };
+      return b;
+    }),
+  );
+  menu.style.left = `${e.clientX}px`;
+  menu.style.top = `${e.clientY}px`;
+  menu.hidden = false;
 }
 
 /** Edita o nome da sessão no lugar. Enter salva, Esc cancela, nome vazio volta ao título do terminal. */
