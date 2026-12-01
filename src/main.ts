@@ -8,6 +8,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import "./style.css";
 import { Pane, type PaneActions } from "./pane";
 import { getTheme, xtermTheme } from "./themes";
+import { setLanguage, t, translatePage } from "./i18n";
 
 type Config = {
   theme: string;
@@ -39,6 +40,8 @@ const config = await invoke<Config>("load_config");
 let startupCommand = await invoke<string[] | null>("startup_command");
 const theme = getTheme(config.theme);
 const termTheme = xtermTheme(theme);
+setLanguage(await invoke<string>("system_language"));
+translatePage();
 const sessionsEl = document.getElementById("sessions")!;
 const crumb = document.getElementById("crumb")!;
 const workspace = document.getElementById("workspace")!;
@@ -88,7 +91,7 @@ function updateTab(tab: Tab) {
   const title = tab.focused?.title ?? "Terminal";
   const paneEls = [...tab.root.querySelectorAll<HTMLElement>(".pane")];
   tab.button.querySelector(".name")!.textContent = title;
-  tab.button.querySelector("small")!.textContent = paneEls.length === 1 ? "1 terminal" : `${paneEls.length} terminais`;
+  tab.button.querySelector("small")!.textContent = paneEls.length === 1 ? t("oneTerminal") : t("terminals", paneEls.length);
   if (tab === current) crumb.textContent = title;
 
   const box = tab.root.getBoundingClientRect();
@@ -114,8 +117,8 @@ function newTab() {
   button.className = "session";
   button.innerHTML = `
     <svg class="thumb" viewBox="0 0 28 20"></svg>
-    <div class="meta"><span class="name">Terminal</span><small>1 terminal</small></div>
-    <button title="Fechar sessão"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`;
+    <div class="meta"><span class="name">Terminal</span><small>${t("oneTerminal")}</small></div>
+    <button title="${t("closeSession")}"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`;
   sessionsEl.append(button);
 
   const tab: Tab = { root, button };

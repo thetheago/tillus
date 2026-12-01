@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { t } from "./i18n";
 
 export type PaneActions = {
   close(p: Pane): void;
@@ -25,7 +26,7 @@ export class Pane {
     this.el.innerHTML = `
       <div class="pane-title">
         <span>Terminal</span>
-        <button title="Fechar terminal (Ctrl+Shift+W)">
+        <button title="${t("closeTerminal")}">
           <svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
         </button>
       </div>

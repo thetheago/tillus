@@ -70,6 +70,20 @@ fn take_utf8(pending: &mut Vec<u8>) -> String {
     text
 }
 
+/// Idioma da interface na ordem do gettext. O navigator.language do WebKit segue o LC_CTYPE, que não é o idioma da UI.
+fn ui_language(get: impl Fn(&str) -> Option<String>) -> String {
+    ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|k| get(k))
+        .find(|v| !v.is_empty())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn system_language() -> String {
+    ui_language(|k| std::env::var(k).ok())
+}
+
 /// Comando passado com `-e` (convenção do x-terminal-emulator): tudo depois dele.
 fn command_from_args(args: &[String]) -> Option<Vec<String>> {
     let pos = args.iter().position(|a| a == "-e" || a == "-x")?;
@@ -154,7 +168,7 @@ fn pty_kill(state: State<Sessions>, id: u32) {
 fn main() {
     tauri::Builder::default()
         .manage(Sessions::default())
-        .invoke_handler(tauri::generate_handler![load_config, startup_command, pty_spawn, pty_write, pty_resize, pty_kill])
+        .invoke_handler(tauri::generate_handler![load_config, system_language, startup_command, pty_spawn, pty_write, pty_resize, pty_kill])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Tillus");
 }
@@ -182,6 +196,17 @@ mod tests {
         assert_eq!(command_from_args(&args(&["tillus", "-e", "htop", "-d", "5"])), Some(args(&["htop", "-d", "5"])));
         assert_eq!(command_from_args(&args(&["tillus"])), None);
         assert_eq!(command_from_args(&args(&["tillus", "-e"])), None);
+    }
+
+    #[test]
+    fn idioma_da_ui_ignora_lc_ctype() {
+        let env = |k: &str| match k {
+            "LANGUAGE" => Some(String::new()),
+            "LC_CTYPE" => Some("pt_BR.UTF-8".into()),
+            "LC_MESSAGES" => Some("en_US.UTF-8".into()),
+            _ => None,
+        };
+        assert_eq!(ui_language(env), "en_US.UTF-8");
     }
 
     #[test]

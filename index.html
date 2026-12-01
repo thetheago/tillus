@@ -1,37 +1,39 @@
 <!doctype html>
-<html lang="pt-BR">
+<html>
   <head>
     <meta charset="UTF-8" />
     <title>Tillus</title>
   </head>
   <body>
-    <nav id="sidebar" aria-label="Sessões">
+    <div id="app">
+    <nav id="sidebar" data-i18n-label="sessions">
       <div class="sidebar-head" data-tauri-drag-region>
         <span data-tauri-drag-region>tillus</span>
-        <button id="new-tab" class="icon small" title="Nova sessão (Ctrl+Shift+T)">
+        <button id="new-tab" class="icon small" data-i18n-title="newSession">
           <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
         </button>
       </div>
       <div id="sessions"></div>
-      <div class="hint" data-tauri-drag-region>Ctrl+Shift+T nova sessão<br />Ctrl+Alt+R / D dividir<br />Ctrl+Shift+W fechar terminal</div>
+      <div class="hint" data-tauri-drag-region data-i18n="hint"></div>
     </nav>
     <div id="main">
       <header id="topbar" data-tauri-drag-region>
         <span id="crumb" data-tauri-drag-region></span>
-        <button class="icon" data-cmd="splitRight" title="Adicionar terminal à direita (Ctrl+Alt+R)">
+        <button class="icon" data-cmd="splitRight" data-i18n-title="splitRight">
           <svg viewBox="0 0 18 18"><rect x="1.7" y="3.2" width="14.6" height="11.6" rx="2"/><path d="M9 3.2v11.6M12.6 7v4M10.6 9h4"/></svg>
         </button>
-        <button class="icon" data-cmd="splitDown" title="Adicionar terminal abaixo (Ctrl+Alt+D)">
+        <button class="icon" data-cmd="splitDown" data-i18n-title="splitDown">
           <svg viewBox="0 0 18 18"><rect x="1.7" y="3.2" width="14.6" height="11.6" rx="2"/><path d="M1.7 9h14.6M9 10.4v3M7.5 11.9h3"/></svg>
         </button>
         <div class="sep"></div>
         <div class="window-controls">
-          <button data-win="minimize" title="Minimizar"><svg viewBox="0 0 16 16"><path d="M4.5 8h7"/></svg></button>
-          <button data-win="toggleMaximize" title="Maximizar"><svg viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/></svg></button>
-          <button data-win="close" class="close" title="Fechar"><svg viewBox="0 0 16 16"><path d="M5 5l6 6M11 5l-6 6"/></svg></button>
+          <button data-win="minimize" data-i18n-title="minimize"><svg viewBox="0 0 16 16"><path d="M4.5 8h7"/></svg></button>
+          <button data-win="toggleMaximize" data-i18n-title="maximize"><svg viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/></svg></button>
+          <button data-win="close" class="close" data-i18n-title="close"><svg viewBox="0 0 16 16"><path d="M5 5l6 6M11 5l-6 6"/></svg></button>
         </div>
       </header>
       <main id="workspace"></main>
+    </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
