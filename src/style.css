@@ -86,6 +86,17 @@ svg {
 .session .meta { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .session .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .session.active .name { color: var(--fg); font-weight: 600; }
+.session .name[contenteditable="true"] {
+  padding: 0 4px;
+  margin: 0 -4px;
+  border-radius: 4px;
+  outline: 1px solid var(--accent);
+  background: var(--bg);
+  color: var(--fg);
+  text-overflow: clip;
+  user-select: text;
+  cursor: text;
+}
 .session small { font-size: 11px; color: var(--faint); }
 .session button { width: 20px; height: 20px; border-radius: 6px; color: var(--muted); opacity: 0; }
 .session:hover button { opacity: 1; }

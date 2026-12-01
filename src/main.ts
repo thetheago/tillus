@@ -20,7 +20,7 @@ type Config = {
   keybindings: Record<string, string>;
 };
 
-type Tab = { root: HTMLElement; button: HTMLElement; focused?: Pane };
+type Tab = { root: HTMLElement; button: HTMLElement; focused?: Pane; name?: string };
 
 const defaultKeys: Record<string, string> = {
   newTab: "Ctrl+Shift+T",
@@ -90,7 +90,8 @@ function tabOf(el: HTMLElement): Tab {
 function updateTab(tab: Tab) {
   const title = tab.focused?.title ?? "Terminal";
   const paneEls = [...tab.root.querySelectorAll<HTMLElement>(".pane")];
-  tab.button.querySelector(".name")!.textContent = title;
+  const nameEl = tab.button.querySelector<HTMLElement>(".name")!;
+  if (!nameEl.isContentEditable) nameEl.textContent = tab.name ?? title;
   tab.button.querySelector("small")!.textContent = paneEls.length === 1 ? t("oneTerminal") : t("terminals", paneEls.length);
   if (tab === current) crumb.textContent = title;
 
@@ -117,13 +118,16 @@ function newTab() {
   button.className = "session";
   button.innerHTML = `
     <svg class="thumb" viewBox="0 0 28 20"></svg>
-    <div class="meta"><span class="name">Terminal</span><small>${t("oneTerminal")}</small></div>
+    <div class="meta"><span class="name" title="${t("rename")}">Terminal</span><small>${t("oneTerminal")}</small></div>
     <button title="${t("closeSession")}"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`;
   sessionsEl.append(button);
 
   const tab: Tab = { root, button };
   tabs.push(tab);
-  button.addEventListener("click", () => selectTab(tab));
+  button.addEventListener("click", (e) => {
+    if (!(e.target as HTMLElement).isContentEditable) selectTab(tab);
+  });
+  button.querySelector(".name")!.addEventListener("dblclick", () => renameTab(tab));
   button.querySelector("button")!.addEventListener("click", (e) => {
     e.stopPropagation();
     closeTab(tab);
@@ -135,6 +139,28 @@ function newTab() {
   tab.focused = p;
   p.el.classList.add("focused");
   selectTab(tab);
+}
+
+/** Edita o nome da sessão no lugar. Enter salva, Esc cancela, nome vazio volta ao título do terminal. */
+function renameTab(tab: Tab) {
+  const nameEl = tab.button.querySelector<HTMLElement>(".name")!;
+  let cancelled = false;
+  nameEl.contentEditable = "true";
+  nameEl.focus();
+  getSelection()?.selectAllChildren(nameEl);
+  nameEl.onkeydown = (e) => {
+    if (e.key === "Escape") cancelled = true;
+    if (e.key === "Enter" || e.key === "Escape") {
+      e.preventDefault();
+      nameEl.blur();
+    }
+  };
+  nameEl.onblur = () => {
+    nameEl.contentEditable = "false";
+    if (!cancelled) tab.name = nameEl.textContent?.trim() || undefined;
+    updateTab(tab);
+    tab.focused?.term.focus();
+  };
 }
 
 function selectTab(tab: Tab) {
