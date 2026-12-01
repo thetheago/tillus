@@ -157,3 +157,6 @@ svg {
 .divider:hover { background: var(--accent); }
 .row > .divider { cursor: col-resize; }
 .column > .divider { cursor: row-resize; }
+
+/* com um terminal só, o título já aparece no topo: esconde a barra do painel */
+.tab-root > .pane > .pane-title { display: none; }
