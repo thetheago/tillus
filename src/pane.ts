@@ -20,7 +20,7 @@ export class Pane {
   private resizeObserver: ResizeObserver;
   private closed = false;
 
-  constructor(opts: { fontFamily: string; fontSize: number; theme: ITheme; shell: string | null }, actions: PaneActions) {
+  constructor(opts: { fontFamily: string; fontSize: number; theme: ITheme; shell: string | null; command: string[] | null }, actions: PaneActions) {
     this.el.className = "pane";
     this.el.innerHTML = `
       <div class="pane-title">
@@ -60,14 +60,14 @@ export class Pane {
     this.resizeObserver = new ResizeObserver(() => this.el.offsetParent && this.fit.fit());
     this.resizeObserver.observe(host);
 
-    this.start(actions, opts.shell);
+    this.start(actions, opts.shell, opts.command);
   }
 
-  private async start(actions: PaneActions, shell: string | null) {
+  private async start(actions: PaneActions, shell: string | null, command: string[] | null) {
     this.unlisten.push(await listen<string>(`pty-data-${this.id}`, (e) => this.term.write(e.payload)));
     this.unlisten.push(await listen(`pty-exit-${this.id}`, () => actions.close(this)));
     this.fit.fit();
-    await invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell });
+    await invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell, command });
   }
 
   /** Retorna false se já estava fechado (o exit do shell chega depois do kill). */

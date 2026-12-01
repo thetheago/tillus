@@ -70,18 +70,42 @@ fn take_utf8(pending: &mut Vec<u8>) -> String {
     text
 }
 
+/// Comando passado com `-e` (convenção do x-terminal-emulator): tudo depois dele.
+fn command_from_args(args: &[String]) -> Option<Vec<String>> {
+    let pos = args.iter().position(|a| a == "-e" || a == "-x")?;
+    let cmd = args[pos + 1..].to_vec();
+    (!cmd.is_empty()).then_some(cmd)
+}
+
+#[tauri::command]
+fn startup_command() -> Option<Vec<String>> {
+    command_from_args(&std::env::args().collect::<Vec<_>>())
+}
+
 // O id vem do front para ele poder escutar os eventos antes do shell começar a escrever.
 #[tauri::command]
-fn pty_spawn(app: AppHandle, state: State<Sessions>, id: u32, cols: u16, rows: u16, shell: Option<String>) -> Result<(), String> {
+fn pty_spawn(
+    app: AppHandle,
+    state: State<Sessions>,
+    id: u32,
+    cols: u16,
+    rows: u16,
+    shell: Option<String>,
+    command: Option<Vec<String>>,
+) -> Result<(), String> {
     let pair = native_pty_system()
         .openpty(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
         .map_err(|e| e.to_string())?;
     let shell = shell.or_else(|| std::env::var("SHELL").ok()).unwrap_or_else(|| "/bin/bash".into());
-    let mut cmd = CommandBuilder::new(shell);
+    let mut cmd = match command {
+        Some(argv) => CommandBuilder::from_argv(argv.into_iter().map(Into::into).collect()),
+        None => CommandBuilder::new(shell),
+    };
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
-    if let Some(home) = std::env::var_os("HOME") {
-        cmd.cwd(home);
+    // "abrir terminal aqui" do gerenciador de arquivos chega como diretório atual do processo
+    if let Some(dir) = std::env::current_dir().ok().or_else(|| std::env::var_os("HOME").map(Into::into)) {
+        cmd.cwd(dir);
     }
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);
@@ -130,7 +154,7 @@ fn pty_kill(state: State<Sessions>, id: u32) {
 fn main() {
     tauri::Builder::default()
         .manage(Sessions::default())
-        .invoke_handler(tauri::generate_handler![load_config, pty_spawn, pty_write, pty_resize, pty_kill])
+        .invoke_handler(tauri::generate_handler![load_config, startup_command, pty_spawn, pty_write, pty_resize, pty_kill])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Tillus");
 }
@@ -150,6 +174,14 @@ mod tests {
     #[test]
     fn config_invalida_cai_no_padrao() {
         assert_eq!(parse_config("{ quebrado"), Config::default());
+    }
+
+    #[test]
+    fn comando_depois_do_e() {
+        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(command_from_args(&args(&["tillus", "-e", "htop", "-d", "5"])), Some(args(&["htop", "-d", "5"])));
+        assert_eq!(command_from_args(&args(&["tillus"])), None);
+        assert_eq!(command_from_args(&args(&["tillus", "-e"])), None);
     }
 
     #[test]

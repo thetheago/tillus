@@ -35,6 +35,8 @@ const defaultKeys: Record<string, string> = {
 };
 
 const config = await invoke<Config>("load_config");
+// `tillus -e cmd`: só o primeiro terminal roda o comando, os seguintes abrem o shell
+let startupCommand = await invoke<string[] | null>("startup_command");
 const theme = getTheme(config.theme);
 const termTheme = xtermTheme(theme);
 const sessionsEl = document.getElementById("sessions")!;
@@ -63,7 +65,12 @@ const actions: PaneActions = {
 };
 
 function newPane(): Pane {
-  const p = new Pane({ fontFamily: config.fontFamily, fontSize: config.fontSize, theme: termTheme, shell: config.shell }, actions);
+  const command = startupCommand;
+  startupCommand = null;
+  const p = new Pane(
+    { fontFamily: config.fontFamily, fontSize: config.fontSize, theme: termTheme, shell: config.shell, command },
+    actions,
+  );
   panes.set(p.el, p);
   p.term.onTitleChange(() => {
     const tab = tabOf(p.el);
