@@ -49,14 +49,26 @@ fn parse_config(text: &str) -> Config {
     })
 }
 
-#[tauri::command]
-fn load_config() -> Config {
+fn config_path() -> std::path::PathBuf {
     let dir = std::env::var("XDG_CONFIG_HOME")
         .unwrap_or_else(|_| format!("{}/.config", std::env::var("HOME").unwrap_or_default()));
-    match std::fs::read_to_string(format!("{dir}/tillus/config.json")) {
+    std::path::PathBuf::from(dir).join("tillus/config.json")
+}
+
+#[tauri::command]
+fn load_config() -> Config {
+    match std::fs::read_to_string(config_path()) {
         Ok(text) => parse_config(&text),
         Err(_) => Config::default(),
     }
+}
+
+#[tauri::command]
+fn save_config(config: Config) -> Result<(), String> {
+    let path = config_path();
+    std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    std::fs::write(path, text).map_err(|e| e.to_string())
 }
 
 /// Tira de `pending` o maior prefixo UTF-8 completo; um caractere cortado no fim da leitura fica para a próxima.
@@ -168,7 +180,7 @@ fn pty_kill(state: State<Sessions>, id: u32) {
 fn main() {
     tauri::Builder::default()
         .manage(Sessions::default())
-        .invoke_handler(tauri::generate_handler![load_config, system_language, startup_command, pty_spawn, pty_write, pty_resize, pty_kill])
+        .invoke_handler(tauri::generate_handler![load_config, save_config, system_language, startup_command, pty_spawn, pty_write, pty_resize, pty_kill])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Tillus");
 }
@@ -183,6 +195,12 @@ mod tests {
         assert_eq!(c.font_size, 16);
         assert_eq!(c.theme, "nord");
         assert_eq!(c.font_family, Config::default().font_family);
+    }
+
+    #[test]
+    fn config_salva_e_lida_de_volta() {
+        let c = Config { font_size: 15, opacity: 0.8, theme: "nord".into(), ..Config::default() };
+        assert_eq!(parse_config(&serde_json::to_string_pretty(&c).unwrap()), c);
     }
 
     #[test]

@@ -25,6 +25,9 @@
         <button class="icon" data-cmd="splitDown" data-i18n-title="splitDown">
           <svg viewBox="0 0 18 18"><rect x="1.7" y="3.2" width="14.6" height="11.6" rx="2"/><path d="M1.7 9h14.6M9 10.4v3M7.5 11.9h3"/></svg>
         </button>
+        <button id="settings-button" class="icon" data-i18n-title="settings">
+          <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2"/></svg>
+        </button>
         <div class="sep"></div>
         <div class="window-controls">
           <button data-win="minimize" data-i18n-title="minimize"><svg viewBox="0 0 16 16"><path d="M4.5 8h7"/></svg></button>
@@ -33,6 +36,19 @@
         </div>
       </header>
       <main id="workspace"></main>
+      <section id="settings" class="popover" hidden>
+        <h2 data-i18n="settings"></h2>
+        <label class="field">
+          <span><span data-i18n="fontSize"></span><output id="font-size-value"></output></span>
+          <input id="font-size" type="range" min="9" max="24" step="1" />
+        </label>
+        <label class="field">
+          <span><span data-i18n="opacity"></span><output id="opacity-value"></output></span>
+          <input id="opacity" type="range" min="0.5" max="1" step="0.01" />
+        </label>
+        <p class="field-label" data-i18n="theme"></p>
+        <div id="theme-list"></div>
+      </section>
     </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

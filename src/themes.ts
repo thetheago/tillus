@@ -3,7 +3,7 @@ import type { ITheme } from "@xterm/xterm";
 type Theme = { bg: string; fg: string; accent: string; colors: string[] };
 
 // colors: as 16 cores ANSI na ordem black, red, green, yellow, blue, magenta, cyan, white, depois as bright.
-const themes: Record<string, Theme> = {
+export const themes: Record<string, Theme> = {
   tillus: {
     bg: "#0f1115", fg: "#c9d1cc", accent: "#7ee0a5",
     colors: ["#1a1d23", "#f0717d", "#7ee0a5", "#f0c36b", "#7fb4ff", "#c39bff", "#6fd6e0", "#c9d1cc",

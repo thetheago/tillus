@@ -57,8 +57,7 @@ export class Pane {
     this.term.onData((data) => invoke("pty_write", { id: this.id, data }));
     this.term.onResize(({ cols, rows }) => invoke("pty_resize", { id: this.id, cols, rows }));
 
-    // aba escondida tem tamanho 0: só recalcula quando visível
-    this.resizeObserver = new ResizeObserver(() => this.el.offsetParent && this.fit.fit());
+    this.resizeObserver = new ResizeObserver(() => this.refit());
     this.resizeObserver.observe(host);
 
     this.start(actions, opts.shell, opts.command);
@@ -69,6 +68,11 @@ export class Pane {
     this.unlisten.push(await listen(`pty-exit-${this.id}`, () => actions.close(this)));
     this.fit.fit();
     await invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell, command });
+  }
+
+  // aba escondida tem tamanho 0: só recalcula quando visível
+  refit() {
+    if (this.el.offsetParent) this.fit.fit();
   }
 
   /** Retorna false se já estava fechado (o exit do shell chega depois do kill). */

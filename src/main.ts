@@ -7,7 +7,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/600.css";
 import "./style.css";
 import { Pane, type PaneActions } from "./pane";
-import { getTheme, xtermTheme } from "./themes";
+import { getTheme, themes, xtermTheme } from "./themes";
 import { setLanguage, t, translatePage } from "./i18n";
 
 type Config = {
@@ -38,8 +38,7 @@ const defaultKeys: Record<string, string> = {
 const config = await invoke<Config>("load_config");
 // `tillus -e cmd`: só o primeiro terminal roda o comando, os seguintes abrem o shell
 let startupCommand = await invoke<string[] | null>("startup_command");
-const theme = getTheme(config.theme);
-const termTheme = xtermTheme(theme);
+let termTheme = xtermTheme(getTheme(config.theme));
 setLanguage(await invoke<string>("system_language"));
 translatePage();
 const sessionsEl = document.getElementById("sessions")!;
@@ -50,11 +49,23 @@ const tabs: Tab[] = [];
 let current: Tab | undefined;
 
 const style = document.documentElement.style;
-style.setProperty("--bg", theme.bg);
-style.setProperty("--fg", theme.fg);
-style.setProperty("--accent", theme.accent);
-style.setProperty("--opacity", String(config.opacity));
 style.setProperty("--padding", `${config.padding}px`);
+
+/** Aplica tema, fonte e opacidade da config na interface e em todos os terminais abertos. */
+function applyAppearance() {
+  const theme = getTheme(config.theme);
+  termTheme = xtermTheme(theme);
+  style.setProperty("--bg", theme.bg);
+  style.setProperty("--fg", theme.fg);
+  style.setProperty("--accent", theme.accent);
+  style.setProperty("--opacity", String(config.opacity));
+  for (const p of panes.values()) {
+    p.term.options.theme = termTheme;
+    p.term.options.fontSize = config.fontSize;
+    p.refit();
+  }
+}
+applyAppearance();
 
 const actions: PaneActions = {
   close: closePane,
@@ -336,6 +347,51 @@ const windowControls: Record<string, () => Promise<void>> = {
   close: () => win.close(),
 };
 document.querySelectorAll<HTMLElement>("[data-win]").forEach((b) => b.addEventListener("click", () => windowControls[b.dataset.win!]()));
+// ---- configurações ----
+const settings = document.getElementById("settings")!;
+const settingsButton = document.getElementById("settings-button")!;
+const fontSizeInput = document.getElementById("font-size") as HTMLInputElement;
+const opacityInput = document.getElementById("opacity") as HTMLInputElement;
+const themeList = document.getElementById("theme-list")!;
+
+function renderSettings() {
+  fontSizeInput.value = String(config.fontSize);
+  opacityInput.value = String(config.opacity);
+  document.getElementById("font-size-value")!.textContent = `${config.fontSize}px`;
+  document.getElementById("opacity-value")!.textContent = `${Math.round(config.opacity * 100)}%`;
+  themeList.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.theme === config.theme));
+}
+
+function updateConfig(change: Partial<Config>) {
+  Object.assign(config, change);
+  applyAppearance();
+  renderSettings();
+  invoke("save_config", { config }).catch((e) => console.error("tillus: não salvou a config", e));
+}
+
+for (const [name, theme] of Object.entries(themes)) {
+  const b = document.createElement("button");
+  b.className = "theme-card";
+  b.dataset.theme = name;
+  b.style.setProperty("--card-bg", theme.bg);
+  b.style.setProperty("--card-fg", theme.fg);
+  const dots = [1, 2, 3, 4, 5].map((i) => `<i style="background:${theme.colors[i]}"></i>`).join("");
+  b.innerHTML = `<span class="dots">${dots}</span><span>${name}</span>`;
+  b.onclick = () => updateConfig({ theme: name });
+  themeList.append(b);
+}
+fontSizeInput.oninput = () => updateConfig({ fontSize: Number(fontSizeInput.value) });
+opacityInput.oninput = () => updateConfig({ opacity: Number(opacityInput.value) });
+settingsButton.onclick = () => {
+  settings.hidden = !settings.hidden;
+  renderSettings();
+};
+window.addEventListener(
+  "pointerdown",
+  (e) => settings.contains(e.target as Node) || settingsButton.contains(e.target as Node) || (settings.hidden = true),
+  true,
+);
+
 // o xterm mede a célula ao abrir: a fonte precisa estar carregada antes
 await document.fonts.load(`${config.fontSize}px "${config.fontFamily}"`);
 newTab();
