@@ -1,0 +1,83 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { Terminal, type ITheme } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+
+export type PaneActions = {
+  close(p: Pane): void;
+  focus(p: Pane): void;
+};
+
+let nextId = 1;
+
+export class Pane {
+  el = document.createElement("div");
+  term: Terminal;
+  title = "Terminal";
+  private id = nextId++;
+  private fit = new FitAddon();
+  private unlisten: UnlistenFn[] = [];
+  private resizeObserver: ResizeObserver;
+  private closed = false;
+
+  constructor(opts: { fontFamily: string; fontSize: number; theme: ITheme; shell: string | null }, actions: PaneActions) {
+    this.el.className = "pane";
+    this.el.innerHTML = `
+      <div class="pane-title">
+        <span>Terminal</span>
+        <button title="Fechar terminal (Ctrl+Shift+W)">
+          <svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div class="term-host"></div>`;
+    const label = this.el.querySelector(".pane-title span")!;
+    this.el.querySelector(".pane-title button")!.addEventListener("click", () => actions.close(this));
+    this.el.querySelector(".pane-title")!.addEventListener("mousedown", (e) => {
+      e.preventDefault(); // não deixa o clique tirar o foco do terminal
+      this.term.focus();
+    });
+
+    this.term = new Terminal({
+      fontFamily: `${opts.fontFamily}, monospace`,
+      fontSize: opts.fontSize,
+      theme: opts.theme,
+      allowTransparency: true,
+      cursorBlink: true,
+      scrollback: 10000,
+    });
+    this.term.loadAddon(this.fit);
+    const host = this.el.querySelector<HTMLElement>(".term-host")!;
+    this.term.open(host);
+    this.term.textarea?.addEventListener("focus", () => actions.focus(this));
+    this.term.onTitleChange((title) => {
+      this.title = title || "Terminal";
+      label.textContent = this.title;
+    });
+    this.term.onData((data) => invoke("pty_write", { id: this.id, data }));
+    this.term.onResize(({ cols, rows }) => invoke("pty_resize", { id: this.id, cols, rows }));
+
+    // aba escondida tem tamanho 0: só recalcula quando visível
+    this.resizeObserver = new ResizeObserver(() => this.el.offsetParent && this.fit.fit());
+    this.resizeObserver.observe(host);
+
+    this.start(actions, opts.shell);
+  }
+
+  private async start(actions: PaneActions, shell: string | null) {
+    this.unlisten.push(await listen<string>(`pty-data-${this.id}`, (e) => this.term.write(e.payload)));
+    this.unlisten.push(await listen(`pty-exit-${this.id}`, () => actions.close(this)));
+    this.fit.fit();
+    await invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell });
+  }
+
+  /** Retorna false se já estava fechado (o exit do shell chega depois do kill). */
+  dispose(): boolean {
+    if (this.closed) return false;
+    this.closed = true;
+    this.unlisten.forEach((u) => u());
+    this.resizeObserver.disconnect();
+    this.term.dispose();
+    invoke("pty_kill", { id: this.id });
+    return true;
+  }
+}

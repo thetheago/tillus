@@ -1,0 +1,277 @@
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import "@xterm/xterm/css/xterm.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/600.css";
+import "./style.css";
+import { Pane, type PaneActions } from "./pane";
+import { getTheme, xtermTheme } from "./themes";
+
+type Config = {
+  theme: string;
+  fontFamily: string;
+  fontSize: number;
+  opacity: number;
+  padding: number;
+  shell: string | null;
+  keybindings: Record<string, string>;
+};
+
+type Tab = { root: HTMLElement; button: HTMLElement; focused?: Pane };
+
+const defaultKeys: Record<string, string> = {
+  newTab: "Ctrl+Shift+T",
+  closePane: "Ctrl+Shift+W",
+  splitRight: "Ctrl+Alt+R",
+  splitDown: "Ctrl+Alt+D",
+  focusLeft: "Alt+ArrowLeft",
+  focusRight: "Alt+ArrowRight",
+  focusUp: "Alt+ArrowUp",
+  focusDown: "Alt+ArrowDown",
+  nextTab: "Ctrl+PageDown",
+  prevTab: "Ctrl+PageUp",
+};
+
+const config = await invoke<Config>("load_config");
+const theme = getTheme(config.theme);
+const termTheme = xtermTheme(theme);
+const sessionsEl = document.getElementById("sessions")!;
+const crumb = document.getElementById("crumb")!;
+const workspace = document.getElementById("workspace")!;
+const panes = new Map<HTMLElement, Pane>();
+const tabs: Tab[] = [];
+let current: Tab | undefined;
+
+const style = document.documentElement.style;
+style.setProperty("--bg", theme.bg);
+style.setProperty("--fg", theme.fg);
+style.setProperty("--accent", theme.accent);
+style.setProperty("--opacity", String(config.opacity));
+style.setProperty("--padding", `${config.padding}px`);
+
+const actions: PaneActions = {
+  close: closePane,
+  focus(p) {
+    const tab = tabOf(p.el);
+    tab.focused?.el.classList.remove("focused");
+    p.el.classList.add("focused");
+    tab.focused = p;
+    updateTab(tab);
+  },
+};
+
+function newPane(): Pane {
+  const p = new Pane({ fontFamily: config.fontFamily, fontSize: config.fontSize, theme: termTheme, shell: config.shell }, actions);
+  panes.set(p.el, p);
+  p.term.onTitleChange(() => {
+    const tab = tabOf(p.el);
+    if (tab.focused === p) updateTab(tab);
+  });
+  return p;
+}
+
+function tabOf(el: HTMLElement): Tab {
+  return tabs.find((t) => t.root.contains(el))!;
+}
+
+/** Atualiza o item da sessão na lateral: nome, contagem e miniatura do layout. */
+function updateTab(tab: Tab) {
+  const title = tab.focused?.title ?? "Terminal";
+  const paneEls = [...tab.root.querySelectorAll<HTMLElement>(".pane")];
+  tab.button.querySelector(".name")!.textContent = title;
+  tab.button.querySelector("small")!.textContent = paneEls.length === 1 ? "1 terminal" : `${paneEls.length} terminais`;
+  if (tab === current) crumb.textContent = title;
+
+  const box = tab.root.getBoundingClientRect();
+  if (!box.width) return; // aba escondida: mantém a miniatura que já tinha
+  const cells = paneEls.map((el) => {
+    const r = el.getBoundingClientRect();
+    const x = 2.5 + ((r.left - box.left) / box.width) * 23;
+    const y = 2.5 + ((r.top - box.top) / box.height) * 15;
+    const w = (r.width / box.width) * 23 - 1;
+    const h = (r.height / box.height) * 15 - 1;
+    const cls = el === tab.focused?.el ? "cell focused" : "cell";
+    return `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/>`;
+  });
+  tab.button.querySelector(".thumb")!.innerHTML = `<rect class="frame" x="0.5" y="0.5" width="27" height="19" rx="3"/>${cells.join("")}`;
+}
+
+function newTab() {
+  const root = document.createElement("div");
+  root.className = "tab-root";
+  workspace.append(root);
+
+  const button = document.createElement("div");
+  button.className = "session";
+  button.innerHTML = `
+    <svg class="thumb" viewBox="0 0 28 20"></svg>
+    <div class="meta"><span class="name">Terminal</span><small>1 terminal</small></div>
+    <button title="Fechar sessão"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`;
+  sessionsEl.append(button);
+
+  const tab: Tab = { root, button };
+  tabs.push(tab);
+  button.addEventListener("click", () => selectTab(tab));
+  button.querySelector("button")!.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeTab(tab);
+  });
+  button.addEventListener("auxclick", (e) => e.button === 1 && closeTab(tab));
+
+  const p = newPane();
+  root.append(p.el);
+  tab.focused = p;
+  p.el.classList.add("focused");
+  selectTab(tab);
+}
+
+function selectTab(tab: Tab) {
+  current?.root.classList.remove("active");
+  current?.button.classList.remove("active");
+  current = tab;
+  tab.root.classList.add("active");
+  tab.button.classList.add("active");
+  tab.focused?.term.focus();
+  updateTab(tab);
+}
+
+function closeTab(tab: Tab) {
+  tab.root.querySelectorAll<HTMLElement>(".pane").forEach((el) => {
+    panes.get(el)?.dispose();
+    panes.delete(el);
+  });
+  const i = tabs.indexOf(tab);
+  tabs.splice(i, 1);
+  tab.root.remove();
+  tab.button.remove();
+  if (tabs.length === 0) return newTab(); // shortcut: sem aba nenhuma reabre uma; fechar a janela é pelo botão da janela
+  if (current === tab) selectTab(tabs[Math.min(i, tabs.length - 1)]);
+}
+
+function split(p: Pane, dir: "row" | "column") {
+  const box = document.createElement("div");
+  box.className = `split ${dir}`;
+  box.style.flexGrow = p.el.style.flexGrow;
+  p.el.style.flexGrow = "";
+  p.el.replaceWith(box);
+  const n = newPane();
+  box.append(p.el, divider(dir), n.el);
+  n.term.focus();
+  updateTab(tabOf(box));
+}
+
+function closePane(p: Pane) {
+  if (!p.dispose()) return;
+  panes.delete(p.el);
+  const parent = p.el.parentElement!;
+  if (parent.classList.contains("tab-root")) return closeTab(tabOf(parent));
+
+  const sibling = [...parent.children].find((c) => c !== p.el && !c.classList.contains("divider")) as HTMLElement;
+  sibling.style.flexGrow = parent.style.flexGrow;
+  parent.replaceWith(sibling);
+  const tab = tabOf(sibling);
+  if (tab.focused === p) tab.focused = undefined;
+  const next = panes.get(sibling) ?? panes.get(sibling.querySelector<HTMLElement>(".pane")!);
+  next?.term.focus();
+  updateTab(tab);
+}
+
+function divider(dir: "row" | "column"): HTMLElement {
+  const d = document.createElement("div");
+  d.className = "divider";
+  const horizontal = dir === "row";
+  d.addEventListener("pointerdown", (e) => {
+    d.setPointerCapture(e.pointerId);
+    const a = d.previousElementSibling as HTMLElement;
+    const b = d.nextElementSibling as HTMLElement;
+    const start = horizontal ? e.clientX : e.clientY;
+    const sizeA = horizontal ? a.offsetWidth : a.offsetHeight;
+    const total = sizeA + (horizontal ? b.offsetWidth : b.offsetHeight);
+    // flex-grow proporcional ao tamanho em px: a razão entre os dois lados é o que importa
+    d.onpointermove = (m) => {
+      const pos = (horizontal ? m.clientX : m.clientY) - start;
+      const newA = Math.min(Math.max(sizeA + pos, 40), total - 40);
+      a.style.flexGrow = String(newA);
+      b.style.flexGrow = String(total - newA);
+    };
+    d.onpointerup = () => {
+      d.onpointermove = null;
+      updateTab(tabOf(d));
+    };
+  });
+  return d;
+}
+
+function focusDirection(dx: number, dy: number) {
+  const from = current?.focused;
+  if (!from) return;
+  const r = from.el.getBoundingClientRect();
+  let best: Pane | undefined;
+  let bestDist = Infinity;
+  current!.root.querySelectorAll<HTMLElement>(".pane").forEach((el) => {
+    const q = el.getBoundingClientRect();
+    const ox = q.left + q.width / 2 - (r.left + r.width / 2);
+    const oy = q.top + q.height / 2 - (r.top + r.height / 2);
+    const isInDirection = ox * dx + oy * dy > 0;
+    const dist = Math.abs(ox) + Math.abs(oy);
+    if (el === from.el || !isInDirection || dist >= bestDist) return;
+    best = panes.get(el);
+    bestDist = dist;
+  });
+  best?.term.focus();
+}
+
+function switchTab(step: number) {
+  if (!current) return;
+  const i = (tabs.indexOf(current) + step + tabs.length) % tabs.length;
+  selectTab(tabs[i]);
+}
+
+const commands: Record<string, () => void> = {
+  newTab,
+  closePane: () => current?.focused && closePane(current.focused),
+  splitRight: () => current?.focused && split(current.focused, "row"),
+  splitDown: () => current?.focused && split(current.focused, "column"),
+  focusLeft: () => focusDirection(-1, 0),
+  focusRight: () => focusDirection(1, 0),
+  focusUp: () => focusDirection(0, -1),
+  focusDown: () => focusDirection(0, 1),
+  nextTab: () => switchTab(1),
+  prevTab: () => switchTab(-1),
+};
+
+const keys = { ...defaultKeys, ...config.keybindings };
+const commandByKey = new Map(Object.entries(keys).map(([cmd, key]) => [key, cmd]));
+
+function keyString(e: KeyboardEvent): string {
+  const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", key].filter(Boolean).join("+");
+}
+
+// captura na janela, antes do xterm, para o atalho não chegar ao shell
+window.addEventListener(
+  "keydown",
+  (e) => {
+    const cmd = commandByKey.get(keyString(e));
+    if (!cmd || !commands[cmd]) return;
+    e.preventDefault();
+    e.stopPropagation();
+    commands[cmd]();
+  },
+  true,
+);
+
+document.getElementById("new-tab")!.addEventListener("click", newTab);
+document.querySelectorAll<HTMLElement>("[data-cmd]").forEach((b) => b.addEventListener("click", () => commands[b.dataset.cmd!]()));
+const win = getCurrentWindow();
+const windowControls: Record<string, () => Promise<void>> = {
+  minimize: () => win.minimize(),
+  toggleMaximize: () => win.toggleMaximize(),
+  close: () => win.close(),
+};
+document.querySelectorAll<HTMLElement>("[data-win]").forEach((b) => b.addEventListener("click", () => windowControls[b.dataset.win!]()));
+// o xterm mede a célula ao abrir: a fonte precisa estar carregada antes
+await document.fonts.load(`${config.fontSize}px "${config.fontFamily}"`);
+newTab();
