@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getVersion } from "@tauri-apps/api/app";
 import "@xterm/xterm/css/xterm.css";
 import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
@@ -383,6 +384,7 @@ const settingsButton = document.getElementById("settings-button")!;
 const fontSizeInput = document.getElementById("font-size") as HTMLInputElement;
 const opacityInput = document.getElementById("opacity") as HTMLInputElement;
 const themeList = document.getElementById("theme-list")!;
+getVersion().then((v) => (document.getElementById("version")!.textContent = `Tillus ${v}`));
 const claudeInput = document.getElementById("claude-integration") as HTMLInputElement;
 // sem await: o primeiro terminal não espera esta leitura
 invoke<boolean>("claude_integration").then((on) => (claudeInput.checked = on));

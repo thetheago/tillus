@@ -236,6 +236,7 @@ svg {
 .field output { color: var(--fg); font-variant-numeric: tabular-nums; }
 .field input { width: 100%; accent-color: var(--accent); }
 .field-label { margin: 0; color: var(--muted); }
+#version { color: var(--faint); font-size: 11px; text-align: center; }
 .field.toggle { flex-direction: row; justify-content: space-between; align-items: center; }
 .field.toggle input {
   appearance: none;
