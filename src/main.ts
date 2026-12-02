@@ -77,6 +77,7 @@ const actions: PaneActions = {
     tab.focused = p;
     updateTab(tab);
   },
+  claudeChanged: (p) => updateTab(tabOf(p.el)),
 };
 
 function newPane(): Pane {
@@ -107,18 +108,30 @@ function updateTab(tab: Tab) {
   tab.button.querySelector("small")!.textContent = paneEls.length === 1 ? t("oneTerminal") : t("terminals", paneEls.length);
   if (tab === current) crumb.textContent = title;
 
+  const states = paneEls.map((el) => el.dataset.claude);
+  setClaude(tab.button, ["ask", "done", "working"].find((st) => states.includes(st)));
+
+  const thumb = tab.button.querySelector(".thumb")!;
   const box = tab.root.getBoundingClientRect();
-  if (!box.width) return; // aba escondida: mantém a miniatura que já tinha
-  const cells = paneEls.map((el) => {
-    const r = el.getBoundingClientRect();
-    const x = 2.5 + ((r.left - box.left) / box.width) * 23;
-    const y = 2.5 + ((r.top - box.top) / box.height) * 15;
-    const w = (r.width / box.width) * 23 - 1;
-    const h = (r.height / box.height) * 15 - 1;
-    const cls = el === tab.focused?.el ? "cell focused" : "cell";
-    return `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/>`;
-  });
-  tab.button.querySelector(".thumb")!.innerHTML = `<rect class="frame" x="0.5" y="0.5" width="27" height="19" rx="3"/>${cells.join("")}`;
+  // aba escondida tem tamanho 0: mantém a geometria que já tinha e só repinta o status
+  if (box.width) {
+    const cells = paneEls.map((el) => {
+      const r = el.getBoundingClientRect();
+      const x = 2.5 + ((r.left - box.left) / box.width) * 23;
+      const y = 2.5 + ((r.top - box.top) / box.height) * 15;
+      const w = (r.width / box.width) * 23 - 1;
+      const h = (r.height / box.height) * 15 - 1;
+      const cls = el === tab.focused?.el ? "cell focused" : "cell";
+      return `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/>`;
+    });
+    thumb.innerHTML = `<rect class="frame" x="0.5" y="0.5" width="27" height="19" rx="3"/>${cells.join("")}`;
+  }
+  thumb.querySelectorAll<SVGElement>(".cell").forEach((cell, i) => setClaude(cell, states[i]));
+}
+
+function setClaude(el: HTMLElement | SVGElement, state: string | undefined) {
+  if (state) el.dataset.claude = state;
+  else delete el.dataset.claude;
 }
 
 function newTab() {
@@ -131,6 +144,7 @@ function newTab() {
   button.innerHTML = `
     <svg class="thumb" viewBox="0 0 28 20"></svg>
     <div class="meta"><span class="name" title="${t("rename")}">Terminal</span><small>${t("oneTerminal")}</small></div>
+    <span class="claude-dot"></span>
     <button title="${t("closeSession")}"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`;
   sessionsEl.append(button);
 

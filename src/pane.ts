@@ -8,6 +8,7 @@ import { t } from "./i18n";
 export type PaneActions = {
   close(p: Pane): void;
   focus(p: Pane): void;
+  claudeChanged(p: Pane): void;
 };
 
 let nextId = 1;
@@ -21,8 +22,10 @@ export class Pane {
   private unlisten: UnlistenFn[] = [];
   private resizeObserver: ResizeObserver;
   private closed = false;
+  private actions: PaneActions;
 
   constructor(opts: { fontFamily: string; fontSize: number; theme: ITheme; shell: string | null; command: string[] | null }, actions: PaneActions) {
+    this.actions = actions;
     this.el.className = "pane";
     this.el.innerHTML = `
       <div class="pane-title">
@@ -80,6 +83,7 @@ export class Pane {
   setClaudeState(state: string) {
     if (state === "off") delete this.el.dataset.claude;
     else this.el.dataset.claude = state;
+    this.actions.claudeChanged(this);
   }
 
   // aba escondida tem tamanho 0: só recalcula quando visível

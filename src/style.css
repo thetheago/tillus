@@ -17,6 +17,9 @@ html, body {
   --hover: color-mix(in srgb, var(--fg) 8%, transparent);
   --line: color-mix(in srgb, var(--fg) 8%, transparent);
   --dim: 0.55;
+  --claude-working: #e0af68;
+  --claude-done: #9ece6a;
+  --claude-ask: #f2667a;
   display: flex;
   color: var(--fg);
   font: 500 12.5px "Inter", "Cantarell", system-ui, sans-serif;
@@ -83,6 +86,15 @@ svg {
 .session .thumb .frame { fill: none; stroke: var(--faint); stroke-width: 1; }
 .session .thumb .cell { fill: color-mix(in srgb, var(--fg) 18%, transparent); }
 .session .thumb .cell.focused { fill: var(--accent); }
+/* status do Claude na aba: cada célula da miniatura é um terminal; a bolinha é o mais urgente da aba */
+.session .thumb .cell[data-claude="working"] { fill: var(--claude-working); animation: claude-pulse 1.4s ease-in-out infinite; }
+.session .thumb .cell[data-claude="done"] { fill: var(--claude-done); }
+.session .thumb .cell[data-claude="ask"] { fill: var(--claude-ask); }
+.session .claude-dot { display: none; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
+.session[data-claude] .claude-dot { display: block; }
+.session[data-claude="working"] .claude-dot { background: var(--claude-working); animation: claude-pulse 1.4s ease-in-out infinite; }
+.session[data-claude="done"] .claude-dot { background: var(--claude-done); }
+.session[data-claude="ask"] .claude-dot { background: var(--claude-ask); }
 .session .meta { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .session .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .session.active .name { color: var(--fg); font-weight: 600; }
@@ -136,9 +148,9 @@ svg {
 
 /* status do Claude: amarelo trabalhando, verde sua vez, vermelho pedindo permissão */
 .pane[data-claude]::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; pointer-events: none; }
-.pane[data-claude="working"]::after { background: #e0af68; animation: claude-pulse 1.4s ease-in-out infinite; }
-.pane[data-claude="done"]::after { background: #9ece6a; }
-.pane[data-claude="ask"]::after { background: #f2667a; }
+.pane[data-claude="working"]::after { background: var(--claude-working); animation: claude-pulse 1.4s ease-in-out infinite; }
+.pane[data-claude="done"]::after { background: var(--claude-done); }
+.pane[data-claude="ask"]::after { background: var(--claude-ask); }
 @keyframes claude-pulse { 50% { opacity: 0.35; } }
 .pane-title {
   display: flex;
