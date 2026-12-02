@@ -178,6 +178,9 @@ fn pty_kill(state: State<Sessions>, id: u32) {
 }
 
 fn main() {
+    // aberto via x-terminal-emulator, o WM_CLASS viraria esse nome e não casaria com o StartupWMClass do .desktop
+    #[cfg(target_os = "linux")]
+    glib::set_prgname(Some("tillus"));
     tauri::Builder::default()
         .manage(Sessions::default())
         .invoke_handler(tauri::generate_handler![load_config, save_config, system_language, startup_command, pty_spawn, pty_write, pty_resize, pty_kill])
