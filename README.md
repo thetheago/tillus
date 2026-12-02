@@ -9,6 +9,8 @@ A lightweight Linux terminal that takes the split layout of [Tilix](https://gith
 - **Splits.** Split right or down from the toolbar buttons or with the shortcuts below. Drag the 1px divider to resize. Each split terminal has its own title bar with a close button.
 - **Sessions.** Sessions sit in a sidebar, each with a small thumbnail of its split layout. Double-click a session, or right-click it, to rename it.
 - **Settings.** Change font size, opacity and theme live from the gear button. There are five themes: tillus, tokyo-night, dracula, catppuccin and nord.
+- **Claude status.** Turn on *Claude status in terminals* in settings and each terminal running [Claude Code](https://claude.com/claude-code) shows a bar on its left edge: yellow while it works, green when it's your turn, red when it asks for permission. It works by adding hooks to `~/.claude/settings.json`; turning it off removes them and leaves your own hooks alone.
+- **Links.** Click a URL in the terminal to open it in your browser.
 - **Lightweight.** Built with [Tauri](https://tauri.app) and [xterm.js](https://xtermjs.org). The package is about 3 MB and uses the system WebKitGTK.
 - **Speaks your language.** The interface follows the system UI language: English, or Portuguese when the system is set to `pt`.
 - **Plays well with the system.** It registers itself as an `x-terminal-emulator` alternative and accepts `-e command`.
@@ -35,6 +37,7 @@ sudo update-alternatives --config x-terminal-emulator
 | Split right             | `Ctrl+Alt+R`     |
 | Split down              | `Ctrl+Alt+D`     |
 | Close focused terminal  | `Ctrl+Shift+W`   |
+| Copy selection          | `Ctrl+Shift+C`   |
 | Move focus              | `Alt+Arrows`     |
 | Next / previous session | `Ctrl+PgDn/PgUp` |
 
@@ -56,7 +59,7 @@ Settings are saved to `~/.config/tillus/config.json`. Every field is optional:
 }
 ```
 
-`shell` defaults to `$SHELL`. `keybindings` overrides any shortcut above by its action name: `newTab`, `splitRight`, `splitDown`, `closePane`, `focusLeft`, `focusRight`, `focusUp`, `focusDown`, `nextTab` or `prevTab`.
+`shell` defaults to `$SHELL`. `keybindings` overrides any shortcut above by its action name: `newTab`, `splitRight`, `splitDown`, `closePane`, `focusLeft`, `focusRight`, `focusUp`, `focusDown`, `nextTab`, `prevTab` or `copy`.
 
 ## Build
 

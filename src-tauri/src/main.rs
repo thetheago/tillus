@@ -129,6 +129,10 @@ fn pty_spawn(
     };
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
+    // os hooks do Claude escrevem o status (OSC) direto neste tty: ele chega só ao painel certo
+    if let Some(tty) = pair.master.tty_name() {
+        cmd.env("TILLUS_TTY", tty);
+    }
     // "abrir terminal aqui" do gerenciador de arquivos chega como diretório atual do processo
     if let Some(dir) = std::env::current_dir().ok().or_else(|| std::env::var_os("HOME").map(Into::into)) {
         cmd.cwd(dir);
@@ -177,13 +181,91 @@ fn pty_kill(state: State<Sessions>, id: u32) {
     }
 }
 
+/// Hooks do Claude Code que mandam o estado da sessão ao painel. Fora do Tillus `$TILLUS_TTY` não existe e o hook não faz nada.
+const CLAUDE_HOOKS: [(&str, &str, &str); 6] = [
+    ("UserPromptSubmit", "", "working"),
+    ("PreToolUse", "", "working"),
+    ("PostToolUse", "", "working"),
+    ("Notification", "permission_prompt", "ask"),
+    ("Stop", "", "done"),
+    ("SessionEnd", "", "off"),
+];
+const CLAUDE_HOOK_MARK: &str = "TILLUS_TTY";
+
+fn claude_settings_path() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".claude/settings.json")
+}
+
+fn is_tillus_hook(entry: &serde_json::Value) -> bool {
+    entry["hooks"].as_array().is_some_and(|hs| hs.iter().any(|h| h["command"].as_str().is_some_and(|c| c.contains(CLAUDE_HOOK_MARK))))
+}
+
+/// Tira os hooks do Tillus de `settings` e, se `enable`, coloca de novo; o resto do arquivo fica como estava.
+fn set_tillus_hooks(settings: &mut serde_json::Value, enable: bool) -> Result<(), String> {
+    let hooks = settings
+        .as_object_mut()
+        .ok_or("settings.json não é um objeto")?
+        .entry("hooks")
+        .or_insert_with(|| serde_json::json!({}))
+        .as_object_mut()
+        .ok_or("\"hooks\" do settings.json não é um objeto")?;
+    for entries in hooks.values_mut().filter_map(|l| l.as_array_mut()) {
+        entries.retain(|e| !is_tillus_hook(e));
+    }
+    if enable {
+        for (event, matcher, state) in CLAUDE_HOOKS {
+            let command = format!(r#"[ -w "${CLAUDE_HOOK_MARK}" ] && printf '\033]7766;{state}\007' > "${CLAUDE_HOOK_MARK}" || true"#);
+            let entry = serde_json::json!({ "matcher": matcher, "hooks": [{ "type": "command", "command": command }] });
+            let list = hooks.entry(event).or_insert_with(|| serde_json::json!([]));
+            list.as_array_mut().ok_or(format!("hooks.{event} não é uma lista"))?.push(entry);
+        }
+    }
+    hooks.retain(|_, l| l.as_array().is_none_or(|a| !a.is_empty()));
+    if hooks.is_empty() {
+        settings.as_object_mut().unwrap().remove("hooks");
+    }
+    Ok(())
+}
+
+fn read_claude_settings() -> Result<serde_json::Value, String> {
+    match std::fs::read_to_string(claude_settings_path()) {
+        // JSON inválido é erro: sobrescrever apagaria a config do usuário
+        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("~/.claude/settings.json inválido: {e}")),
+        Err(_) => Ok(serde_json::json!({})),
+    }
+}
+
+#[tauri::command]
+fn claude_integration() -> bool {
+    read_claude_settings().is_ok_and(|s| s["hooks"].as_object().is_some_and(|m| m.values().flat_map(|l| l.as_array()).flatten().any(is_tillus_hook)))
+}
+
+#[tauri::command]
+fn set_claude_integration(enabled: bool) -> Result<(), String> {
+    let mut settings = read_claude_settings()?;
+    set_tillus_hooks(&mut settings, enabled)?;
+    let path = claude_settings_path();
+    std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    std::fs::write(path, text + "\n").map_err(|e| e.to_string())
+}
+
+/// Link clicado no terminal. Saída do terminal não é confiável: só abre http(s).
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return Err("só http(s)".into());
+    }
+    std::process::Command::new("xdg-open").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn main() {
     // aberto via x-terminal-emulator, o WM_CLASS viraria esse nome e não casaria com o StartupWMClass do .desktop
     #[cfg(target_os = "linux")]
     glib::set_prgname(Some("tillus"));
     tauri::Builder::default()
         .manage(Sessions::default())
-        .invoke_handler(tauri::generate_handler![load_config, save_config, system_language, startup_command, pty_spawn, pty_write, pty_resize, pty_kill])
+        .invoke_handler(tauri::generate_handler![load_config, save_config, system_language, startup_command, claude_integration, set_claude_integration, open_url, pty_spawn, pty_write, pty_resize, pty_kill])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Tillus");
 }
@@ -228,6 +310,23 @@ mod tests {
             _ => None,
         };
         assert_eq!(ui_language(env), "en_US.UTF-8");
+    }
+
+    #[test]
+    fn hooks_do_claude_preservam_os_do_usuario() {
+        let user_hook = serde_json::json!({ "matcher": "", "hooks": [{ "type": "command", "command": "~/meu-hook.sh" }] });
+        let mut s = serde_json::json!({ "model": "opus", "hooks": { "Stop": [user_hook.clone()] } });
+        set_tillus_hooks(&mut s, true).unwrap();
+        set_tillus_hooks(&mut s, true).unwrap(); // ligar duas vezes não duplica
+        assert_eq!(s["hooks"]["Stop"].as_array().unwrap().len(), 2);
+        assert_eq!(s["hooks"].as_object().unwrap().len(), CLAUDE_HOOKS.len());
+        set_tillus_hooks(&mut s, false).unwrap();
+        assert_eq!(s, serde_json::json!({ "model": "opus", "hooks": { "Stop": [user_hook] } }));
+
+        let mut vazio = serde_json::json!({ "model": "opus" });
+        set_tillus_hooks(&mut vazio, true).unwrap();
+        set_tillus_hooks(&mut vazio, false).unwrap();
+        assert_eq!(vazio, serde_json::json!({ "model": "opus" }));
     }
 
     #[test]

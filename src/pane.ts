@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { WebLinksAddon } from "@xterm/addon-web-links";
 import { t } from "./i18n";
 
 export type PaneActions = {
@@ -47,6 +48,12 @@ export class Pane {
       scrollback: 10000,
     });
     this.term.loadAddon(this.fit);
+    this.term.loadAddon(new WebLinksAddon((_, url) => invoke("open_url", { url })));
+    // status do Claude, mandado pelos hooks que a integração instala (ver CLAUDE_HOOKS no Rust)
+    this.term.parser.registerOscHandler(7766, (state) => {
+      this.setClaudeState(state);
+      return true;
+    });
     const host = this.el.querySelector<HTMLElement>(".term-host")!;
     this.term.open(host);
     this.term.textarea?.addEventListener("focus", () => actions.focus(this));
@@ -68,6 +75,11 @@ export class Pane {
     this.unlisten.push(await listen(`pty-exit-${this.id}`, () => actions.close(this)));
     this.fit.fit();
     await invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell, command });
+  }
+
+  setClaudeState(state: string) {
+    if (state === "off") delete this.el.dataset.claude;
+    else this.el.dataset.claude = state;
   }
 
   // aba escondida tem tamanho 0: só recalcula quando visível

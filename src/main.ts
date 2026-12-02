@@ -33,6 +33,7 @@ const defaultKeys: Record<string, string> = {
   focusDown: "Alt+ArrowDown",
   nextTab: "Ctrl+PageDown",
   prevTab: "Ctrl+PageUp",
+  copy: "Ctrl+Shift+C",
 };
 
 const config = await invoke<Config>("load_config");
@@ -315,6 +316,7 @@ const commands: Record<string, () => void> = {
   focusDown: () => focusDirection(0, 1),
   nextTab: () => switchTab(1),
   prevTab: () => switchTab(-1),
+  copy: () => current?.focused && navigator.clipboard.writeText(current.focused.term.getSelection()),
 };
 
 const keys = { ...defaultKeys, ...config.keybindings };
@@ -353,6 +355,8 @@ const settingsButton = document.getElementById("settings-button")!;
 const fontSizeInput = document.getElementById("font-size") as HTMLInputElement;
 const opacityInput = document.getElementById("opacity") as HTMLInputElement;
 const themeList = document.getElementById("theme-list")!;
+const claudeInput = document.getElementById("claude-integration") as HTMLInputElement;
+claudeInput.checked = await invoke<boolean>("claude_integration");
 
 function renderSettings() {
   fontSizeInput.value = String(config.fontSize);
@@ -382,6 +386,16 @@ for (const [name, theme] of Object.entries(themes)) {
 }
 fontSizeInput.oninput = () => updateConfig({ fontSize: Number(fontSizeInput.value) });
 opacityInput.oninput = () => updateConfig({ opacity: Number(opacityInput.value) });
+// a integração vive nos hooks do ~/.claude/settings.json, não na config do Tillus
+claudeInput.onchange = async () => {
+  try {
+    await invoke("set_claude_integration", { enabled: claudeInput.checked });
+  } catch (e) {
+    console.error("tillus: não alterou os hooks do Claude", e);
+    claudeInput.checked = !claudeInput.checked;
+  }
+  if (!claudeInput.checked) panes.forEach((p) => p.setClaudeState("off"));
+};
 settingsButton.onclick = () => {
   settings.hidden = !settings.hidden;
   renderSettings();
