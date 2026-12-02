@@ -108,6 +108,10 @@ fn startup_command() -> Option<Vec<String>> {
     command_from_args(&std::env::args().collect::<Vec<_>>())
 }
 
+fn process_cwd(pid: u32) -> Option<std::path::PathBuf> {
+    std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
+}
+
 // O id vem do front para ele poder escutar os eventos antes do shell começar a escrever.
 #[tauri::command]
 fn pty_spawn(
@@ -118,7 +122,10 @@ fn pty_spawn(
     rows: u16,
     shell: Option<String>,
     command: Option<Vec<String>>,
+    cwd_from: Option<u32>,
 ) -> Result<(), String> {
+    // aba/split novo abre onde o shell do painel de origem está agora
+    let source_pid = cwd_from.and_then(|from| state.0.lock().unwrap().get(&from)?.child.process_id());
     let pair = native_pty_system()
         .openpty(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
         .map_err(|e| e.to_string())?;
@@ -134,7 +141,8 @@ fn pty_spawn(
         cmd.env("TILLUS_TTY", tty);
     }
     // "abrir terminal aqui" do gerenciador de arquivos chega como diretório atual do processo
-    if let Some(dir) = std::env::current_dir().ok().or_else(|| std::env::var_os("HOME").map(Into::into)) {
+    let dir = source_pid.and_then(process_cwd).or_else(|| std::env::current_dir().ok()).or_else(|| std::env::var_os("HOME").map(Into::into));
+    if let Some(dir) = dir {
         cmd.cwd(dir);
     }
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
@@ -296,6 +304,12 @@ mod tests {
     #[test]
     fn config_invalida_cai_no_padrao() {
         assert_eq!(parse_config("{ quebrado"), Config::default());
+    }
+
+    #[test]
+    fn cwd_do_processo() {
+        assert_eq!(process_cwd(std::process::id()), std::env::current_dir().ok());
+        assert_eq!(process_cwd(u32::MAX), None);
     }
 
     #[test]

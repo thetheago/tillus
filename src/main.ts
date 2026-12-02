@@ -80,11 +80,12 @@ const actions: PaneActions = {
   claudeChanged: (p) => updateTab(tabOf(p.el)),
 };
 
-function newPane(): Pane {
+/** `from`: painel cujo diretório atual o novo herda. */
+function newPane(from?: Pane): Pane {
   const command = startupCommand;
   startupCommand = null;
   const p = new Pane(
-    { fontFamily: config.fontFamily, fontSize: config.fontSize, theme: termTheme, shell: config.shell, command },
+    { fontFamily: config.fontFamily, fontSize: config.fontSize, theme: termTheme, shell: config.shell, command, cwdFrom: from?.id },
     actions,
   );
   panes.set(p.el, p);
@@ -164,7 +165,7 @@ function newTab() {
   });
   button.addEventListener("auxclick", (e) => e.button === 1 && closeTab(tab));
 
-  const p = newPane();
+  const p = newPane(current?.focused); // current ainda é a aba de onde ela foi aberta
   root.append(p.el);
   tab.focused = p;
   p.el.classList.add("focused");
@@ -246,7 +247,7 @@ function split(p: Pane, dir: "row" | "column") {
   box.style.flexGrow = p.el.style.flexGrow;
   p.el.style.flexGrow = "";
   p.el.replaceWith(box);
-  const n = newPane();
+  const n = newPane(p);
   box.append(p.el, divider(dir), n.el);
   n.term.focus();
   updateTab(tabOf(box));

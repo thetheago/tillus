@@ -17,14 +17,14 @@ export class Pane {
   el = document.createElement("div");
   term: Terminal;
   title = "Terminal";
-  private id = nextId++;
+  readonly id = nextId++;
   private fit = new FitAddon();
   private unlisten: UnlistenFn[] = [];
   private resizeObserver: ResizeObserver;
   private closed = false;
   private actions: PaneActions;
 
-  constructor(opts: { fontFamily: string; fontSize: number; theme: ITheme; shell: string | null; command: string[] | null }, actions: PaneActions) {
+  constructor(opts: { fontFamily: string; fontSize: number; theme: ITheme; shell: string | null; command: string[] | null; cwdFrom?: number }, actions: PaneActions) {
     this.actions = actions;
     this.el.className = "pane";
     this.el.innerHTML = `
@@ -70,14 +70,14 @@ export class Pane {
     this.resizeObserver = new ResizeObserver(() => this.refit());
     this.resizeObserver.observe(host);
 
-    this.start(actions, opts.shell, opts.command);
+    this.start(actions, opts.shell, opts.command, opts.cwdFrom);
   }
 
-  private async start(actions: PaneActions, shell: string | null, command: string[] | null) {
+  private async start(actions: PaneActions, shell: string | null, command: string[] | null, cwdFrom?: number) {
     this.unlisten.push(await listen<string>(`pty-data-${this.id}`, (e) => this.term.write(e.payload)));
     this.unlisten.push(await listen(`pty-exit-${this.id}`, () => actions.close(this)));
     this.fit.fit();
-    await invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell, command });
+    await invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell, command, cwdFrom });
   }
 
   setClaudeState(state: string) {
