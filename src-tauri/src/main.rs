@@ -263,6 +263,11 @@ fn main() {
     // aberto via x-terminal-emulator, o WM_CLASS viraria esse nome e não casaria com o StartupWMClass do .desktop
     #[cfg(target_os = "linux")]
     glib::set_prgname(Some("tillus"));
+    // o monitor de vblank DRM do WebKit abre todo /dev/dri/card*: em notebook híbrido isso acorda a GPU dedicada (~2s)
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_FORCE_VBLANK_TIMER").is_none() {
+        std::env::set_var("WEBKIT_FORCE_VBLANK_TIMER", "1");
+    }
     tauri::Builder::default()
         .manage(Sessions::default())
         .invoke_handler(tauri::generate_handler![load_config, save_config, system_language, startup_command, claude_integration, set_claude_integration, open_url, pty_spawn, pty_write, pty_resize, pty_kill])

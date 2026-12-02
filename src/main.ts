@@ -370,7 +370,8 @@ const fontSizeInput = document.getElementById("font-size") as HTMLInputElement;
 const opacityInput = document.getElementById("opacity") as HTMLInputElement;
 const themeList = document.getElementById("theme-list")!;
 const claudeInput = document.getElementById("claude-integration") as HTMLInputElement;
-claudeInput.checked = await invoke<boolean>("claude_integration");
+// sem await: o primeiro terminal não espera esta leitura
+invoke<boolean>("claude_integration").then((on) => (claudeInput.checked = on));
 
 function renderSettings() {
   fontSizeInput.value = String(config.fontSize);
