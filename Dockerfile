@@ -15,7 +15,7 @@ RUN npm ci
 COPY . .
 RUN --mount=type=cache,target=/root/.cargo/registry \
     --mount=type=cache,target=/app/src-tauri/target \
-    npx tauri icon app-icon.svg \
+    npx tauri icon design/icon.svg \
  && npm run build \
  && (cd src-tauri && cargo test --release) \
  && rm -rf src-tauri/target/release/bundle/deb \
