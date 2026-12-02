@@ -294,6 +294,19 @@ function divider(dir: "row" | "column"): HTMLElement {
   return d;
 }
 
+// largura só vale para esta janela: não vai para a config
+const sidebar = document.getElementById("sidebar")!;
+const sidebarDivider = document.getElementById("sidebar-divider")!;
+sidebarDivider.addEventListener("pointerdown", (e) => {
+  sidebarDivider.setPointerCapture(e.pointerId);
+  const start = e.clientX;
+  const width = sidebar.offsetWidth;
+  sidebarDivider.onpointermove = (m) => {
+    sidebar.style.width = `${Math.min(Math.max(width + m.clientX - start, 180), 480)}px`;
+  };
+  sidebarDivider.onpointerup = () => (sidebarDivider.onpointermove = null);
+});
+
 function focusDirection(dx: number, dy: number) {
   const from = current?.focused;
   if (!from) return;
