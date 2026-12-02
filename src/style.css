@@ -1,5 +1,8 @@
 * { box-sizing: border-box; }
 
+/* tema padrão até o JS aplicar o da config: assim a primeira pintura já sai escura, sem esperar o JS */
+:root { --bg: #0f1115; --fg: #c9d1cc; --opacity: 1; }
+
 html, body {
   margin: 0;
   height: 100%;
