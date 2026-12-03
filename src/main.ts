@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getVersion } from "@tauri-apps/api/app";
 import "@xterm/xterm/css/xterm.css";
 import "@fontsource/inter/500.css";
@@ -15,6 +16,7 @@ type Config = {
   theme: string;
   fontFamily: string;
   fontSize: number;
+  uiScale: number;
   opacity: number;
   padding: number;
   shell: string | null;
@@ -53,8 +55,12 @@ let current: Tab | undefined;
 const style = document.documentElement.style;
 style.setProperty("--padding", `${config.padding}px`);
 
-/** Aplica tema, fonte e opacidade da config na interface e em todos os terminais abertos. */
+/** O zoom do webview também aumenta o terminal: divide a fonte para ela ficar no tamanho escolhido. */
+const termFontSize = () => config.fontSize / config.uiScale;
+
+/** Aplica tema, fonte, escala e opacidade da config na interface e em todos os terminais abertos. */
 function applyAppearance() {
+  getCurrentWebview().setZoom(config.uiScale).catch((e) => console.error("tillus: não aplicou a escala", e));
   const theme = getTheme(config.theme);
   termTheme = xtermTheme(theme);
   style.setProperty("--bg", theme.bg);
@@ -63,7 +69,7 @@ function applyAppearance() {
   style.setProperty("--opacity", String(config.opacity));
   for (const p of panes.values()) {
     p.term.options.theme = termTheme;
-    p.term.options.fontSize = config.fontSize;
+    p.term.options.fontSize = termFontSize();
     p.refit();
   }
 }
@@ -86,7 +92,7 @@ function newPane(from?: Pane): Pane {
   const command = startupCommand;
   startupCommand = null;
   const p = new Pane(
-    { fontFamily: config.fontFamily, fontSize: config.fontSize, theme: termTheme, shell: config.shell, command, cwdFrom: from?.id },
+    { fontFamily: config.fontFamily, fontSize: termFontSize(), theme: termTheme, shell: config.shell, command, cwdFrom: from?.id },
     actions,
   );
   panes.set(p.el, p);
@@ -435,6 +441,7 @@ document.querySelectorAll<HTMLElement>("[data-win]").forEach((b) => b.addEventLi
 const settings = document.getElementById("settings")!;
 const settingsButton = document.getElementById("settings-button")!;
 const fontSizeInput = document.getElementById("font-size") as HTMLInputElement;
+const uiScaleInput = document.getElementById("ui-scale") as HTMLInputElement;
 const opacityInput = document.getElementById("opacity") as HTMLInputElement;
 const themeList = document.getElementById("theme-list")!;
 getVersion().then((v) => (document.getElementById("version")!.textContent = `Tillus ${v}`));
@@ -444,8 +451,10 @@ invoke<boolean>("claude_integration").then((on) => (claudeInput.checked = on));
 
 function renderSettings() {
   fontSizeInput.value = String(config.fontSize);
+  uiScaleInput.value = String(config.uiScale);
   opacityInput.value = String(config.opacity);
   document.getElementById("font-size-value")!.textContent = `${config.fontSize}px`;
+  document.getElementById("ui-scale-value")!.textContent = `${Math.round(config.uiScale * 100)}%`;
   document.getElementById("opacity-value")!.textContent = `${Math.round(config.opacity * 100)}%`;
   themeList.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.theme === config.theme));
 }
@@ -469,6 +478,7 @@ for (const [name, theme] of Object.entries(themes)) {
   themeList.append(b);
 }
 fontSizeInput.oninput = () => updateConfig({ fontSize: Number(fontSizeInput.value) });
+uiScaleInput.oninput = () => updateConfig({ uiScale: Number(uiScaleInput.value) });
 opacityInput.oninput = () => updateConfig({ opacity: Number(opacityInput.value) });
 // a integração vive nos hooks do ~/.claude/settings.json, não na config do Tillus
 claudeInput.onchange = async () => {
