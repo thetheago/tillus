@@ -81,8 +81,10 @@ svg {
   padding: 8px;
   border-radius: 8px;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, transform 0.15s ease;
 }
+.session.dragging { transition: background 0.15s; position: relative; z-index: 1; box-shadow: 0 4px 12px rgb(0 0 0 / 0.3); }
+#sessions.reordering .session { transition: none; }
 .session:hover { background: var(--hover); }
 .session.active { background: var(--hover); box-shadow: inset 2px 0 var(--accent); }
 .session .thumb { width: 28px; height: 20px; flex-shrink: 0; stroke: none; }

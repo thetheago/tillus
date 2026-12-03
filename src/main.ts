@@ -165,6 +165,7 @@ function newTab() {
     closeTab(tab);
   });
   button.addEventListener("auxclick", (e) => e.button === 1 && closeTab(tab));
+  dragToReorder(button);
 
   const p = newPane(current?.focused); // current ainda é a aba de onde ela foi aberta
   root.append(p.el);
@@ -217,6 +218,55 @@ function renameTab(tab: Tab) {
     updateTab(tab);
     tab.focused?.term.focus();
   };
+}
+
+/** Arrastar a aba na sidebar reordena. Pointer events (não HTML5 drag) porque o drag nativo é interceptado pelo Tauri no Linux. */
+function dragToReorder(button: HTMLElement) {
+  button.addEventListener("pointerdown", (e) => {
+    const target = e.target as HTMLElement;
+    if (e.button !== 0 || target.isContentEditable || target.closest("button")) return;
+    const startY = e.clientY;
+    const buttons = tabs.map((t) => t.button);
+    const from = buttons.indexOf(button);
+    const step = button.offsetHeight + 2; // 2 = gap do #sessions
+    let dragging = false;
+    let to = from;
+    const move = (m: PointerEvent) => {
+      const dy = m.clientY - startY;
+      if (!dragging && Math.abs(dy) < 4) return;
+      dragging = true;
+      button.classList.add("dragging");
+      to = Math.max(0, Math.min(buttons.length - 1, from + Math.round(dy / step)));
+      button.style.transform = `translateY(${dy}px)`;
+      buttons.forEach((el, k) => {
+        if (el === button) return;
+        const shift = k > from && k <= to ? -step : k < from && k >= to ? step : 0;
+        el.style.transform = shift ? `translateY(${shift}px)` : "";
+      });
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      if (!dragging) return;
+      // o click que fecha o arrasto não pode selecionar a aba
+      window.addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+      button.classList.remove("dragging"); // volta a animar: a aba assenta no slot
+      button.style.transform = `translateY(${(to - from) * step}px)`;
+      setTimeout(() => commitOrder(buttons, from, to), 150);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+  });
+}
+
+/** Aplica a nova ordem no array e no DOM e zera os transforms sem animar. */
+function commitOrder(buttons: HTMLElement[], from: number, to: number) {
+  tabs.splice(to, 0, ...tabs.splice(from, 1));
+  sessionsEl.classList.add("reordering");
+  tabs.forEach((t) => sessionsEl.append(t.button));
+  buttons.forEach((el) => (el.style.transform = ""));
+  sessionsEl.offsetHeight; // força o reflow antes de religar a transição
+  sessionsEl.classList.remove("reordering");
 }
 
 function selectTab(tab: Tab) {
