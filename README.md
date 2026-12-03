@@ -123,5 +123,12 @@ src-tauri/deb/    scripts de instalação/remoção do .deb, extensão do Nautil
 docs/demo/        GIF do README: script que põe o Claude em cada estado, e o gravador
 design/           ícone e direção de arte
 readme/           README em inglês
+LICENSE           licença MIT
 Dockerfile        imagem de build (Ubuntu 24.04 + Rust + Node) que gera o .deb
 ```
+
+## Licença
+
+[MIT](LICENSE). O código é aberto: use, modifique e redistribua à vontade, inclusive em projetos comerciais.
+
+Contribuições com código gerado por IA são bem-vindas, e você pode usar este código com ferramentas de IA, inclusive para gerar código novo. Boa parte do Tillus foi escrita assim, com o [Claude Code](https://claude.com/claude-code).

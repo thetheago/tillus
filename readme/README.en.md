@@ -125,3 +125,9 @@ design/           icon and art direction
 readme/           this README in English
 Dockerfile        build image (Ubuntu 24.04 + Rust + Node) that outputs the .deb
 ```
+
+## License
+
+[MIT](../LICENSE). The code is open source: use it, change it, and redistribute it freely, including in commercial projects.
+
+AI-generated contributions are welcome, and you can use this code with AI tools, including to generate new code. Much of Tillus was written that way, with [Claude Code](https://claude.com/claude-code).
