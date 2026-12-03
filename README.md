@@ -6,18 +6,19 @@
 
 <p align="center"><b>A lightweight, good-looking Linux terminal with splits, that shows what your Claude Code agents are doing.</b></p>
 
-<p align="center">Inspired by <a href="https://github.com/gnunn1/tilix">Tilix</a> and Terminus.</p>
+<p align="center">Inspired by <a href="https://github.com/gnunn1/tilix">Tilix</a> and <a href="https://termius.com">Termius</a>.</p>
 
 ![Three Claude Code agents in Tillus: one working, one done, one asking for permission](docs/demo.gif)
 
 ## Why Tillus
 
-I built Tillus around a few ideas:
+**Lightweight.** Like any good pre-AI dev, I liked customizing my Ubuntu, my terminal, zsh with syntax highlighting, and so on. I tried a few custom terminals along the way, and what bothered me was that they all felt heavy. I don't mean memory so much as the experience: they had so many features that they took a while to open, or a while to get everything started. So the whole point of Tillus is to be light and fast, without a lot of extras. Under the hood it's [Tauri](https://tauri.app) and [xterm.js](https://xtermjs.org) on the system WebKitGTK: a package of about 4 MB that opens in about a second.
 
-- **Lightweight.** Built with [Tauri](https://tauri.app) and [xterm.js](https://xtermjs.org) on top of the system WebKitGTK. The package is about 4 MB and opens in about a second.
-- **Good-looking.** Rounded corners, a translucent background, and five themes (tillus, tokyo-night, dracula, catppuccin, nord). Font size and opacity change live.
-- **Splits.** Split right or down, drag the 1px divider to resize, and move focus with `Alt+Arrows`. Sessions sit in a sidebar, each with a thumbnail of its layout.
-- **Claude Code status.** Every terminal running [Claude Code](https://claude.com/claude-code) shows whether the agent is working, done, or waiting for you. It wasn't in the original plan, but it turned into one of the most useful parts of Tillus.
+**Good-looking.** Same idea: I wanted it to feel nice to use. The look is inspired by [Termius](https://termius.com), which is really pretty. There are five themes (tillus, tokyo-night, dracula, catppuccin, nord), plus font size and opacity, all changing live.
+
+**Splits.** I always liked the way [Tilix](https://github.com/gnunn1/tilix) does splits. In other terminals you have to run a command, or right-click and pick something from a menu. Here it's simple: click and you're done. Drag the 1px divider to resize it and move focus with `Alt+Arrows`. Sessions sit in a sidebar, each with a thumbnail of its layout.
+
+**Claude Code status.** This one wasn't in the original plan, but it helps a lot. Every terminal running [Claude Code](https://claude.com/claude-code) shows whether the agent is working, done, or waiting for you.
 
 ## Claude Code status
 
@@ -37,7 +38,7 @@ The color shows up in three places:
 
 To turn it on, open settings (the gear) and check **Claude status in terminals**. You keep starting `claude` the way you always do. Behind the scenes, Tillus adds a few hooks to `~/.claude/settings.json`, and each hook writes the state straight to the terminal where Claude is running (`$TILLUS_TTY`). Outside Tillus those hooks do nothing. Turning the option off removes only Tillus's hooks and leaves your own alone.
 
-The idea came from [semaphore](https://github.com/lucianodiisouza/semaphore), by my cousin [primodev](https://github.com/lucianodiisouza), a floating traffic light on the desktop that uses the agents' hooks to show when each one is idle, thinking, or writing. Tillus brings that idea into the terminal itself.
+The idea came from [semaphore](https://github.com/lucianodiisouza/semaphore), by [primodev](https://github.com/lucianodiisouza), a floating traffic light on the desktop that uses the agents' hooks to show when each one is idle, thinking, or writing. Tillus brings that idea into the terminal itself.
 
 ## More
 
