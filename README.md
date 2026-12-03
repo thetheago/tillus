@@ -1,12 +1,27 @@
-# Tillus
+<p align="center">
+  <img src="design/icon.svg" width="120" alt="Tillus logo">
+</p>
 
-**The Linux terminal for running several Claude Code agents at once.**
+<h1 align="center">Tillus</h1>
+
+<p align="center"><b>A lightweight, good-looking Linux terminal with splits, that shows what your Claude Code agents are doing.</b></p>
+
+<p align="center">Inspired by <a href="https://github.com/gnunn1/tilix">Tilix</a> and Terminus.</p>
 
 ![Three Claude Code agents in Tillus: one working, one done, one asking for permission](docs/demo.gif)
 
-When you have three or four [Claude Code](https://claude.com/claude-code) sessions open, the hard part isn't the code. It's knowing which one is waiting on you. One finished ten minutes ago, another has been stuck on a permission prompt since you went for coffee, and you only find out by clicking through every tab.
+## Why Tillus
 
-Tillus shows you. Every terminal running Claude Code gets a color, and that color follows the session all the way to the sidebar:
+I built Tillus around a few ideas:
+
+- **Lightweight.** Built with [Tauri](https://tauri.app) and [xterm.js](https://xtermjs.org) on top of the system WebKitGTK. The package is about 4 MB and opens in about a second.
+- **Good-looking.** Rounded corners, a translucent background, and five themes (tillus, tokyo-night, dracula, catppuccin, nord). Font size and opacity change live.
+- **Splits.** Split right or down, drag the 1px divider to resize, and move focus with `Alt+Arrows`. Sessions sit in a sidebar, each with a thumbnail of its layout.
+- **Claude Code status.** Every terminal running [Claude Code](https://claude.com/claude-code) shows whether the agent is working, done, or waiting for you. It wasn't in the original plan, but it turned into one of the most useful parts of Tillus.
+
+## Claude Code status
+
+With three or four agents open at once, the hard part is knowing which one is waiting on you. Tillus gives each terminal a color, and that color follows the session all the way to the sidebar:
 
 | | State | When |
 | --- | --- | --- |
@@ -14,30 +29,23 @@ Tillus shows you. Every terminal running Claude Code gets a color, and that colo
 | 🟢 | **Your turn** | Claude is done and waiting for your next message. |
 | 🔴 | **Needs you** | Claude stopped to ask permission before proceeding. |
 
-## Where the status shows up
+The color shows up in three places:
 
-- **On the edge of the terminal.** A colored bar on the left side of each split, so you can see at a glance which split needs you.
-- **On the session in the sidebar.** A dot shows the most urgent state among that session's terminals: red beats green, and green beats yellow. You can spot a stuck agent from inside another session.
-- **On the session thumbnail.** The sidebar already draws each session's split layout. Each cell of that thumbnail takes its terminal's color, so you know *which* split to open before you switch.
+- **On the edge of the terminal.** A bar on the left side of the split.
+- **On the session in the sidebar.** A dot shows the most urgent state in that session (red, then green, then yellow), so you can spot a stuck agent from inside another session.
+- **On the session thumbnail.** Each cell takes its terminal's color, so you know *which* split needs you.
 
-## Turn it on
+To turn it on, open settings (the gear) and check **Claude status in terminals**. You keep starting `claude` the way you always do. Behind the scenes, Tillus adds a few hooks to `~/.claude/settings.json`, and each hook writes the state straight to the terminal where Claude is running (`$TILLUS_TTY`). Outside Tillus those hooks do nothing. Turning the option off removes only Tillus's hooks and leaves your own alone.
 
-Open settings (the gear) and check **Claude status in terminals**. That's it. You keep starting `claude` the way you always do.
+The idea came from [semaphore](https://github.com/lucianodiisouza/semaphore), by my cousin [primodev](https://github.com/lucianodiisouza), a floating traffic light on the desktop that uses the agents' hooks to show when each one is idle, thinking, or writing. Tillus brings that idea into the terminal itself.
 
-Behind the scenes, Tillus adds a few hooks to `~/.claude/settings.json` (`UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop` and `SessionEnd`). Each hook writes the state as an escape sequence straight to the terminal where Claude is running (`$TILLUS_TTY`), so it reaches the right split and no other. Outside Tillus that variable doesn't exist and the hooks do nothing, so the same `settings.json` keeps working in any other terminal.
+## More
 
-Turning the option off removes only Tillus's hooks. The rest of the file, your own hooks included, stays as it was.
-
-## And it's a good terminal, too
-
-Tillus has the split layout of [Tilix](https://github.com/gnunn1/tilix) and the look of [Tabby](https://github.com/Eugeny/tabby).
-
-- **Splits.** Split right or down, drag the 1px divider to resize, and move focus with `Alt+Arrows`. New splits and sessions open in the focused terminal's directory.
-- **Sessions in a sidebar**, each with a thumbnail of its layout. Double-click to rename. Drag the sidebar's edge to resize it.
-- **Five themes** (tillus, tokyo-night, dracula, catppuccin, nord), plus font size and opacity, all changing live.
-- **Clickable links** that open in your browser, and `Ctrl+Shift+C` to copy.
-- **Lightweight.** Built with [Tauri](https://tauri.app) and [xterm.js](https://xtermjs.org). The package is about 4 MB, uses the system WebKitGTK, and opens in about a second.
-- **Part of the desktop.** It registers as `x-terminal-emulator`, accepts `-e command`, adds *Open in Tillus* to the right-click menu in Nautilus, and follows the system language (English or Portuguese).
+- New splits and sessions open in the focused terminal's directory.
+- Double-click a session to rename it, and drag the sidebar's edge to resize it.
+- Click links to open them in your browser, and copy with `Ctrl+Shift+C`.
+- It registers as `x-terminal-emulator`, accepts `-e command`, and adds *Open in Tillus* to the right-click menu in Nautilus.
+- The interface follows the system language: English, or Portuguese when the system is set to `pt`.
 
 ## Install
 
