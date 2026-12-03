@@ -29,6 +29,12 @@ To make it your default terminal:
 sudo update-alternatives --config x-terminal-emulator
 ```
 
+On GNOME, `Ctrl+Alt+T` doesn't use that alternative. It launches whatever is set in gsettings, so point it at Tillus too:
+
+```sh
+gsettings set org.gnome.desktop.default-applications.terminal exec 'tillus'
+```
+
 ## Shortcuts
 
 | Action                  | Shortcut         |
