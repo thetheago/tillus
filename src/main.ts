@@ -119,8 +119,8 @@ function updateTab(tab: Tab) {
   if (box.width) {
     const cells = paneEls.map((el) => {
       const r = el.getBoundingClientRect();
-      const x = 2.5 + ((r.left - box.left) / box.width) * 23;
-      const y = 2.5 + ((r.top - box.top) / box.height) * 15;
+      const x = 3 + ((r.left - box.left) / box.width) * 23;
+      const y = 3 + ((r.top - box.top) / box.height) * 15;
       const w = (r.width / box.width) * 23 - 1;
       const h = (r.height / box.height) * 15 - 1;
       const cls = el === tab.focused?.el ? "cell focused" : "cell";
