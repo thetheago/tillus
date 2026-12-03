@@ -12,7 +12,7 @@ claude --model haiku
 
 Never use Opus/Sonnet for this: the goal is only to make the states (working / done / asking for permission) show up, and the quality of the answer doesn't matter. Keep the prompts short and in a scratch directory, never in this repo.
 
-`docs/demo/agent.sh working|done|ask` already does this (haiku + a fixed prompt for each state). To record the README GIF, follow the `demo-gif` skill (`.claude/skills/demo-gif/`).
+`docs/demo/agent.sh working|done|ask` already does this (haiku + a fixed prompt for each state). For any scenario (testing the integration, a screenshot, the README GIF), follow the `claude-no-tillus` skill (`.claude/skills/claude-no-tillus/`).
 
 ## Build
 
