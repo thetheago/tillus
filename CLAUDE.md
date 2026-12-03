@@ -17,7 +17,8 @@ Never use Opus/Sonnet for this: the goal is only to make the states (working / d
 ## Build
 
 - `make deb` builds everything in Docker (frontend, Rust tests, and the `.deb` in `out/`). Without Docker you can only build the frontend: `npm run build`.
-- The project has no `Cargo.lock`: every build resolves the newest crates. If the `tauri` crate fails to compile with errors inside the crate itself (e.g. `UnexpectedMenuKind`), the cause is `tauri` and `tauri-macros` resolving to mismatched versions: raise the minimum `tauri` version in `src-tauri/Cargo.toml`. The `gtk` dependency has to be the same minor version `tauri` uses (only one `gtk-sys` can link `gtk-3`); use `glib` through `gtk::glib`, never as a separate dependency.
+- `src-tauri/Cargo.lock` is versioned: builds use exactly those versions (protects against a compromised crate version slipping in silently). To update: Dependabot opens weekly PRs; to do it by hand, `cargo update` inside the build image. The `gtk` dependency has to be the same minor version `tauri` uses (only one `gtk-sys` can link `gtk-3`); use `glib` through `gtk::glib`, never as a separate dependency.
+- CI in `.github/workflows/`: `ci.yml` (Docker build + tests) and `security.yml` (CodeQL, npm/cargo audit, gitleaks, dependency review on PRs).
 
 ## Conventions
 

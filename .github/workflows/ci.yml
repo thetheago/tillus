@@ -1,0 +1,31 @@
+# Compila tudo e roda os testes, do mesmo jeito que o `make deb` local.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build e testes (.deb)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      # frontend (tsc + vite), testes do Rust e o .deb, tudo no Dockerfile
+      - run: docker buildx build --output out .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tillus-deb
+          path: out/*.deb
+          retention-days: 14
