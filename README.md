@@ -1,90 +1,92 @@
 <p align="center">
-  <img src="design/icon.svg" width="120" alt="Tillus logo">
+  <img src="design/icon.svg" width="120" alt="Logo do Tillus">
 </p>
 
 <h1 align="center">Tillus</h1>
 
-<p align="center"><b>A lightweight, good-looking Linux terminal with splits, that shows what your Claude Code agents are doing.</b></p>
+<p align="center"><b>Um terminal Linux leve e bonito, com splits, que mostra o que seus agentes do Claude Code estão fazendo.</b></p>
 
-<p align="center">Inspired by <a href="https://github.com/gnunn1/tilix">Tilix</a> and <a href="https://termius.com">Termius</a>.</p>
+<p align="center">Inspirado no <a href="https://github.com/gnunn1/tilix">Tilix</a> e no <a href="https://termius.com">Termius</a>.</p>
 
-![Three Claude Code agents in Tillus: one working, one done, one asking for permission](docs/demo.gif)
+<p align="center">🇺🇸 Também disponível em <a href="readme/README.en.md">inglês</a>.</p>
 
-## Why Tillus
+![Três agentes do Claude Code no Tillus: um trabalhando, um terminado e um pedindo permissão](docs/demo.gif)
 
-**Lightweight.** Like any good pre-AI dev, I liked customizing my Ubuntu, my terminal, zsh with syntax highlighting, and so on. I tried a few custom terminals along the way, and what bothered me was that they all felt heavy. I don't mean memory so much as the experience: they had so many features that they took a while to open, or a while to get everything started. So the whole point of Tillus is to be light and fast, without a lot of extras. Under the hood it's [Tauri](https://tauri.app) and [xterm.js](https://xtermjs.org) on the system WebKitGTK: a package of about 4 MB that opens in about a second.
+## Por que o Tillus
 
-**Good-looking.** Same idea: I wanted it to feel nice to use. The look is inspired by [Termius](https://termius.com), which is really pretty. There are five themes (tillus, tokyo-night, dracula, catppuccin, nord), plus font size and opacity, all changing live.
+**Leve.** Como um bom dev pré-IA, eu gostava de personalizar meu Ubuntu, meu terminal, o zsh com syntax highlighting e por aí vai. Já usei alguns terminais personalizados, e o que me incomodava neles é que todos eram bem "pesados". Não falo tanto de memória, mas de experiência de uso: tinham tanta feature que demoravam para abrir, ou para inicializar tudo. Então a proposta do Tillus é ser leve e rápido, sem muita coisinha. Por baixo ele usa [Tauri](https://tauri.app) e [xterm.js](https://xtermjs.org) sobre o WebKitGTK do sistema. O pacote tem cerca de 4 MB e abre em mais ou menos um segundo.
 
-**Splits.** I always liked the way [Tilix](https://github.com/gnunn1/tilix) does splits. In other terminals you have to run a command, or right-click and pick something from a menu. Here it's simple: click and you're done. Drag the 1px divider to resize it and move focus with `Alt+Arrows`. Sessions sit in a sidebar, each with a thumbnail of its layout.
+**Bonito.** Na mesma linha, eu queria que fosse gostoso de usar. O visual é inspirado no [Termius](https://termius.com), que é bem bonito. São cinco temas (tillus, tokyo-night, dracula, catppuccin, nord), e o tamanho da fonte e a opacidade mudam na hora.
 
-**Claude Code status.** This one wasn't in the original plan, but it helps a lot. Every terminal running [Claude Code](https://claude.com/claude-code) shows whether the agent is working, done, or waiting for you.
+**Splits.** Sempre gostei do split do [Tilix](https://github.com/gnunn1/tilix). Em outros terminais você precisa rodar um comando, ou clicar com o botão direito e escolher num menu. Aqui é simples: clicou, pronto. Dá para arrastar o divisor de 1px para redimensionar e trocar o foco com `Alt+Setas`. As sessões ficam numa barra lateral, cada uma com uma miniatura do seu layout.
 
-## Claude Code status
+**Status do Claude Code.** Esse não estava no plano original, mas ajuda bastante. Todo terminal rodando o [Claude Code](https://claude.com/claude-code) mostra se o agente está trabalhando, se terminou ou se está esperando você.
 
-With three or four agents open at once, the hard part is knowing which one is waiting on you. Tillus gives each terminal a color, and that color follows the session all the way to the sidebar:
+## Status do Claude Code
 
-| | State | When |
+Com três ou quatro agentes abertos ao mesmo tempo, o difícil é saber qual deles está esperando você. O Tillus dá uma cor para cada terminal, e essa cor aparece também na sessão, na barra lateral:
+
+| | Estado | Quando |
 | --- | --- | --- |
-| 🟡 | **Working** | Claude is thinking or running tools. The bar pulses. |
-| 🟢 | **Your turn** | Claude is done and waiting for your next message. |
-| 🔴 | **Needs you** | Claude stopped to ask permission before proceeding. |
+| 🟡 | **Trabalhando** | O Claude está pensando ou rodando ferramentas. A barra pulsa. |
+| 🟢 | **Sua vez** | O Claude terminou e espera sua próxima mensagem. |
+| 🔴 | **Precisa de você** | O Claude parou para pedir permissão antes de seguir. |
 
-The color shows up in three places:
+A cor aparece em três lugares:
 
-- **On the edge of the terminal.** A bar on the left side of the split.
-- **On the session in the sidebar.** A dot shows the most urgent state in that session (red, then green, then yellow), so you can spot a stuck agent from inside another session.
-- **On the session thumbnail.** Each cell takes its terminal's color, so you know *which* split needs you.
+- **Na borda do terminal.** Uma barra do lado esquerdo do split.
+- **Na sessão da barra lateral.** Uma bolinha mostra o estado mais urgente da sessão (vermelho, depois verde, depois amarelo). Assim você vê um agente travado mesmo estando em outra sessão.
+- **Na miniatura da sessão.** Cada célula ganha a cor do seu terminal, então você sabe *qual* split precisa de você.
 
-To turn it on, open settings (the gear) and check **Claude status in terminals**. You keep starting `claude` the way you always do. Behind the scenes, Tillus adds a few hooks to `~/.claude/settings.json`, and each hook writes the state straight to the terminal where Claude is running (`$TILLUS_TTY`). Outside Tillus those hooks do nothing. Turning the option off removes only Tillus's hooks and leaves your own alone.
+Para ligar, abra as configurações (a engrenagem) e marque **Status do Claude nos terminais**. Você continua abrindo o `claude` do jeito de sempre. Por trás, o Tillus adiciona alguns hooks ao `~/.claude/settings.json`, e cada hook escreve o estado direto no terminal onde o Claude está rodando (`$TILLUS_TTY`). Fora do Tillus esses hooks não fazem nada. Desligar a opção remove só os hooks do Tillus e deixa os seus como estavam.
 
-The idea came from [semaphore](https://github.com/lucianodiisouza/semaphore), by [primodev](https://github.com/lucianodiisouza), a floating traffic light on the desktop that uses the agents' hooks to show when each one is idle, thinking, or writing. Tillus brings that idea into the terminal itself.
+A ideia veio do [semaphore](https://github.com/lucianodiisouza/semaphore), do [primodev](https://github.com/lucianodiisouza): um semáforo flutuante na área de trabalho que usa os hooks dos agentes para mostrar quando cada um está parado, pensando ou escrevendo. O Tillus leva essa ideia para dentro do próprio terminal.
 
-## More
+## Mais
 
-- New splits and sessions open in the focused terminal's directory.
-- Double-click a session to rename it, and drag the sidebar's edge to resize it.
-- Click links to open them in your browser, and copy with `Ctrl+Shift+C`.
-- It registers as `x-terminal-emulator`, accepts `-e command`, and adds *Open in Tillus* to the right-click menu in Nautilus.
-- The interface follows the system language: English, or Portuguese when the system is set to `pt`.
+- Splits e sessões novas abrem no diretório do terminal em foco.
+- Dê dois cliques numa sessão para renomear, e arraste a borda da barra lateral para mudar a largura.
+- Clique em links para abrir no navegador, e copie com `Ctrl+Shift+C`.
+- Ele se registra como `x-terminal-emulator`, aceita `-e comando` e adiciona *Abrir no Tillus* ao menu do botão direito do Nautilus.
+- A interface segue o idioma do sistema: português quando o sistema está em `pt`, inglês nos outros casos.
 
-## Install
+## Instalação
 
-Download the `.deb` (or build it yourself, below) and install it:
+Baixe o `.deb` (ou gere você mesmo, veja abaixo) e instale:
 
 ```sh
 sudo apt install ./out/Tillus_*.deb
 ```
 
-To make it your default terminal:
+Para deixar como terminal padrão:
 
 ```sh
 sudo update-alternatives --config x-terminal-emulator
 ```
 
-On GNOME, `Ctrl+Alt+T` doesn't use that alternative. It launches whatever is set in gsettings, so point it at Tillus too:
+No GNOME, o `Ctrl+Alt+T` não usa essa alternativa. Ele abre o que estiver configurado no gsettings, então aponte para o Tillus lá também:
 
 ```sh
 gsettings set org.gnome.desktop.default-applications.terminal exec 'tillus'
 ```
 
-## Shortcuts
+## Atalhos
 
-| Action                  | Shortcut         |
-| ----------------------- | ---------------- |
-| New session             | `Ctrl+Shift+T`   |
-| Split right             | `Ctrl+Alt+R`     |
-| Split down              | `Ctrl+Alt+D`     |
-| Close focused terminal  | `Ctrl+Shift+W`   |
-| Copy selection          | `Ctrl+Shift+C`   |
-| Move focus              | `Alt+Arrows`     |
-| Next / previous session | `Ctrl+PgDn/PgUp` |
+| Ação                        | Atalho           |
+| --------------------------- | ---------------- |
+| Nova sessão                 | `Ctrl+Shift+T`   |
+| Split à direita             | `Ctrl+Alt+R`     |
+| Split para baixo            | `Ctrl+Alt+D`     |
+| Fechar o terminal em foco   | `Ctrl+Shift+W`   |
+| Copiar a seleção            | `Ctrl+Shift+C`   |
+| Mover o foco                | `Alt+Setas`      |
+| Próxima / sessão anterior   | `Ctrl+PgDn/PgUp` |
 
-Some GNOME setups use `Ctrl+Alt+D` to show the desktop. If that happens to you, remap `splitDown` in the config.
+Em algumas configurações do GNOME, `Ctrl+Alt+D` mostra a área de trabalho. Se for o seu caso, troque o `splitDown` na configuração.
 
-## Configuration
+## Configuração
 
-Settings are saved to `~/.config/tillus/config.json`. Every field is optional:
+As configurações ficam em `~/.config/tillus/config.json`. Todos os campos são opcionais:
 
 ```json
 {
@@ -98,27 +100,28 @@ Settings are saved to `~/.config/tillus/config.json`. Every field is optional:
 }
 ```
 
-`shell` defaults to `$SHELL`. `keybindings` overrides any shortcut above by its action name: `newTab`, `splitRight`, `splitDown`, `closePane`, `focusLeft`, `focusRight`, `focusUp`, `focusDown`, `nextTab`, `prevTab` or `copy`.
+Se `shell` não for definido, o Tillus usa o `$SHELL`. `keybindings` troca qualquer atalho acima pelo nome da ação: `newTab`, `splitRight`, `splitDown`, `closePane`, `focusLeft`, `focusRight`, `focusUp`, `focusDown`, `nextTab`, `prevTab` ou `copy`.
 
 ## Build
 
-Everything builds inside Docker, so you only need Docker and `make`:
+Tudo é compilado dentro do Docker, então você só precisa do Docker e do `make`:
 
 ```sh
 make deb
 ```
 
-This produces `out/Tillus_<version>_amd64.deb` and runs the Rust tests along the way.
+Isso gera `out/Tillus_<versão>_amd64.deb` e roda os testes do Rust no caminho.
 
-To work on the frontend alone (TypeScript + Vite), run `npm install`, then `npm run build`.
+Para mexer só no frontend (TypeScript + Vite), rode `npm install` e depois `npm run build`.
 
-## Project layout
+## Estrutura do projeto
 
 ```
-src/              frontend: sessions, splits, settings, themes, i18n
-src-tauri/src/    Rust backend: PTY sessions, config file, Claude hooks
-src-tauri/deb/    install/remove scripts for the .deb, Nautilus extension
-docs/demo/        README GIF: script that puts Claude in each state, and the recorder
-design/           icon and art direction
-Dockerfile        build image (Ubuntu 24.04 + Rust + Node) that outputs the .deb
+src/              frontend: sessões, splits, configurações, temas, i18n
+src-tauri/src/    backend em Rust: sessões PTY, arquivo de config, hooks do Claude
+src-tauri/deb/    scripts de instalação/remoção do .deb, extensão do Nautilus
+docs/demo/        GIF do README: script que põe o Claude em cada estado, e o gravador
+design/           ícone e direção de arte
+readme/           README em inglês
+Dockerfile        imagem de build (Ubuntu 24.04 + Rust + Node) que gera o .deb
 ```
