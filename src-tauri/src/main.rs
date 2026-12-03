@@ -267,10 +267,16 @@ fn open_url(url: String) -> Result<(), String> {
     std::process::Command::new("xdg-open").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Copia pela área de transferência do GTK: no WebKitGTK o `navigator.clipboard` fica bloqueado para o JS.
+#[tauri::command]
+fn copy_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
+    app.run_on_main_thread(move || gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).set_text(&text)).map_err(|e| e.to_string())
+}
+
 fn main() {
     // aberto via x-terminal-emulator, o WM_CLASS viraria esse nome e não casaria com o StartupWMClass do .desktop
     #[cfg(target_os = "linux")]
-    glib::set_prgname(Some("tillus"));
+    gtk::glib::set_prgname(Some("tillus"));
     // o monitor de vblank DRM do WebKit abre todo /dev/dri/card*: em notebook híbrido isso acorda a GPU dedicada (~2s)
     #[cfg(target_os = "linux")]
     if std::env::var_os("WEBKIT_FORCE_VBLANK_TIMER").is_none() {
@@ -278,7 +284,7 @@ fn main() {
     }
     tauri::Builder::default()
         .manage(Sessions::default())
-        .invoke_handler(tauri::generate_handler![load_config, save_config, system_language, startup_command, claude_integration, set_claude_integration, open_url, pty_spawn, pty_write, pty_resize, pty_kill])
+        .invoke_handler(tauri::generate_handler![load_config, save_config, system_language, startup_command, claude_integration, set_claude_integration, open_url, copy_text, pty_spawn, pty_write, pty_resize, pty_kill])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Tillus");
 }

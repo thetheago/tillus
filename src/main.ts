@@ -345,7 +345,10 @@ const commands: Record<string, () => void> = {
   focusDown: () => focusDirection(0, 1),
   nextTab: () => switchTab(1),
   prevTab: () => switchTab(-1),
-  copy: () => current?.focused && navigator.clipboard.writeText(current.focused.term.getSelection()),
+  copy: () => {
+    const text = current?.focused?.term.getSelection();
+    if (text) invoke("copy_text", { text }).catch((e) => console.error("tillus: não copiou", e));
+  },
 };
 
 const keys = { ...defaultKeys, ...config.keybindings };
