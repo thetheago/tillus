@@ -31,35 +31,23 @@ Claude can't open splits, type in another window, or record the screen (Wayland,
 
 # README GIF (`docs/demo.gif`)
 
-The GIF shows the main point of the README: several agents side by side, each in one color.
+Claude can record it alone with `docs/demo/record.py <dir>`: it uses the GNOME RemoteDesktop portal to send keys and record the screen (webm + 1 frame/s PNGs in `<dir>/frames` so you can see what is happening). The first time, the user approves a dialog; after that the permission stays saved in `<dir>/restore_token`. Send commands through the FIFO `<dir>/cmd`: `key ctrl+shift+t`, `type text`, `enter`, `stop`.
 
-## 1. Set up the scene (the user does this, because Claude can't open splits or record a Wayland screen)
+Things learned the hard way:
+- **Never `Ctrl+Alt+D`**: in GNOME it shows the desktop and minimizes everything. Use 3 columns (`Ctrl+Alt+R` twice) with the window maximized (`super+up`).
+- Open the demo window with `systemd-run --user --collect tillus` (clean environment, gets focus), never from Claude's shell.
+- The first `claude` in `/tmp/tillus-demo` asks to trust the folder: `key down` + `enter`.
+- Check each step by looking at the latest frame before moving on.
+- The status integration has to be on (Tillus settings). Claude can't edit `~/.claude/settings.json`: ask the user.
 
-Ask the user to:
+Scene that worked (about 30 s): session 2 already red (`ask`); session 1 with `working | done | ask` typed in; Enter in all three → wait ~14 s → `ctrl+pgdn` / `ctrl+pgup` → Enter on the red one (approves) → ~10 s.
 
-1. Install the current build (`sudo apt install ./out/Tillus_*.deb`) and turn on *Claude status in terminals* in settings.
-2. Open a Tillus window at roughly 1280×720, with the `tillus` theme.
-3. Session 1: three terminals (`Ctrl+Alt+R`, then `Ctrl+Alt+D` on the right one). Run in each one:
-   - `docs/demo/agent.sh working` (yellow, takes a while)
-   - `docs/demo/agent.sh done` (green within a few seconds)
-   - `docs/demo/agent.sh ask` (red: stops at the permission to write `todo.txt`)
-4. Session 2 (`Ctrl+Shift+T`): another `docs/demo/agent.sh ask`, so the red dot shows in the sidebar while session 1 is focused.
-5. Record with the GNOME recorder (`Ctrl+Shift+Alt+R`, or Print Screen → video mode → just the window), for about 15 s:
-   start the three agents → wait for green and red → switch to session 2 and back → approve the permission in the red split (it turns yellow, then green).
-6. The video lands in `~/Videos/Screencasts/*.webm`.
-
-The script's scratch files go in `$TMPDIR/tillus-demo`, never in the repo.
-
-## 2. Convert to GIF (Claude does this)
-
-ffmpeg isn't installed on the machine; use it through Docker, with a palette so the colors don't come out dithered:
+Conversion (ffmpeg via Docker, crops GNOME's top bar, 1.5× speed):
 
 ```sh
-in=~/Videos/Screencasts/<file>.webm
-docker run --rm -v "$(dirname "$in")":/in -v "$PWD/docs":/out linuxserver/ffmpeg \
-  -i "/in/$(basename "$in")" \
-  -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
-  -y /out/demo.gif
+docker run --rm -v "$PWD":/w linuxserver/ffmpeg -ss <start> -t 32 -i /w/demo.webm \
+  -vf "setpts=PTS/1.5,fps=10,crop=1920:1048:0:32,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+  -y /w/demo.gif
 ```
 
-Trim with `-ss <start> -t <duration>` before `-i` if needed. Aim for under 5 MB: if it comes out bigger, drop to `fps=10` or `scale=800`. Look at the result (Read the GIF) before swapping it into the README.
+Aim for under 5 MB. Look at a few frames of the result before swapping it into the README.

@@ -2,7 +2,7 @@
 
 **The Linux terminal for running several Claude Code agents at once.**
 
-![Tillus with three split terminals](docs/screenshot.png)
+![Three Claude Code agents in Tillus: one working, one done, one asking for permission](docs/demo.gif)
 
 When you have three or four [Claude Code](https://claude.com/claude-code) sessions open, the hard part isn't the code. It's knowing which one is waiting on you. One finished ten minutes ago, another has been stuck on a permission prompt since you went for coffee, and you only find out by clicking through every tab.
 
@@ -109,7 +109,7 @@ To work on the frontend alone (TypeScript + Vite), run `npm install`, then `npm 
 src/              frontend: sessions, splits, settings, themes, i18n
 src-tauri/src/    Rust backend: PTY sessions, config file, Claude hooks
 src-tauri/deb/    install/remove scripts for the .deb, Nautilus extension
-docs/demo/        script that puts Claude in each state (for the README GIF)
+docs/demo/        README GIF: script that puts Claude in each state, and the recorder
 design/           icon and art direction
 Dockerfile        build image (Ubuntu 24.04 + Rust + Node) that outputs the .deb
 ```
