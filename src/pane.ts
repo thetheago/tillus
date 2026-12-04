@@ -49,9 +49,11 @@ export class Pane {
       allowTransparency: true,
       cursorBlink: true,
       scrollback: 10000,
+      // links OSC 8 (ex.: os do Claude Code): o padrão do xterm usa confirm/window.open, bloqueados no WebView
+      linkHandler: { activate: (_, url) => openUrl(url) },
     });
     this.term.loadAddon(this.fit);
-    this.term.loadAddon(new WebLinksAddon((_, url) => invoke("open_url", { url })));
+    this.term.loadAddon(new WebLinksAddon((_, url) => openUrl(url)));
     // status do Claude, mandado pelos hooks que a integração instala (ver CLAUDE_HOOKS no Rust)
     this.term.parser.registerOscHandler(7766, (state) => {
       this.setClaudeState(state);
@@ -101,4 +103,8 @@ export class Pane {
     invoke("pty_kill", { id: this.id });
     return true;
   }
+}
+
+function openUrl(url: string) {
+  invoke("open_url", { url }).catch(console.error);
 }
