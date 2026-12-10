@@ -5,6 +5,17 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { t } from "./i18n";
 
+export type PaneOptions = {
+  fontFamily: string;
+  fontSize: number;
+  theme: ITheme;
+  shell: string | null;
+  command: string[] | null;
+  cwdFrom?: number;
+  /** Saída com erro não fecha o painel (ssh que não conectou ou caiu): a mensagem fica legível e Enter reconecta. */
+  keepOnError?: boolean;
+};
+
 export type PaneActions = {
   close(p: Pane): void;
   focus(p: Pane): void;
@@ -22,10 +33,14 @@ export class Pane {
   private unlisten: UnlistenFn[] = [];
   private resizeObserver: ResizeObserver;
   private closed = false;
+  /** Processo terminou com erro e o painel ficou aberto esperando Enter (reconecta) ou outra tecla (fecha). */
+  private ended = false;
   private actions: PaneActions;
+  private opts: PaneOptions;
 
-  constructor(opts: { fontFamily: string; fontSize: number; theme: ITheme; shell: string | null; command: string[] | null; cwdFrom?: number }, actions: PaneActions) {
+  constructor(opts: PaneOptions, actions: PaneActions) {
     this.actions = actions;
+    this.opts = opts;
     this.el.className = "pane";
     this.el.innerHTML = `
       <div class="pane-title">
@@ -66,20 +81,47 @@ export class Pane {
       this.title = title || "Terminal";
       label.textContent = this.title;
     });
-    this.term.onData((data) => invoke("pty_write", { id: this.id, data }));
+    this.term.onData((data) => {
+      if (!this.ended) invoke("pty_write", { id: this.id, data });
+      else if (data === "\r") this.restart();
+      else actions.close(this);
+    });
     this.term.onResize(({ cols, rows }) => invoke("pty_resize", { id: this.id, cols, rows }));
 
     this.resizeObserver = new ResizeObserver(() => this.refit());
     this.resizeObserver.observe(host);
 
-    this.start(actions, opts.shell, opts.command, opts.cwdFrom);
+    this.start();
   }
 
-  private async start(actions: PaneActions, shell: string | null, command: string[] | null, cwdFrom?: number) {
+  private async start() {
     this.unlisten.push(await listen<string>(`pty-data-${this.id}`, (e) => this.term.write(e.payload)));
-    this.unlisten.push(await listen(`pty-exit-${this.id}`, () => actions.close(this)));
+    // payload: código de saída (null se não deu para saber)
+    this.unlisten.push(await listen<number | null>(`pty-exit-${this.id}`, (e) => this.exited(e.payload)));
     this.fit.fit();
-    await invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell, command, cwdFrom });
+    await this.spawn(this.opts.cwdFrom);
+  }
+
+  private spawn(cwdFrom?: number) {
+    const { shell, command } = this.opts;
+    return invoke("pty_spawn", { id: this.id, cols: this.term.cols, rows: this.term.rows, shell, command, cwdFrom });
+  }
+
+  private exited(code: number | null) {
+    if (this.closed) return;
+    if (!this.opts.keepOnError || code === 0) return this.actions.close(this);
+    this.ended = true;
+    this.term.write(`\r\n\x1b[2m${t("connectionEnded")}\x1b[0m\r\n`);
+  }
+
+  /** Mesmo id: os listeners de dados e de saída continuam valendo para o processo novo. */
+  private restart() {
+    this.ended = false;
+    this.term.write("\r\n");
+    this.spawn().catch((e) => {
+      this.term.write(`\x1b[31m${e}\x1b[0m\r\n`);
+      this.exited(null);
+    });
   }
 
   setClaudeState(state: string) {

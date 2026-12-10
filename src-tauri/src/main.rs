@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 struct Session {
     master: Box<dyn MasterPty + Send>,
@@ -71,6 +71,160 @@ fn save_config(config: Config) -> Result<(), String> {
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
     std::fs::write(path, text).map_err(|e| e.to_string())
+}
+
+/// Host salvo pelo Tillus. Só endereço: senha e chave privada nunca passam por aqui.
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+struct Host {
+    name: String,
+    host: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    user: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    identity_file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    group: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+struct HostsFile {
+    hosts: Vec<Host>,
+}
+
+fn hosts_path() -> std::path::PathBuf {
+    config_path().with_file_name("hosts.json")
+}
+
+#[tauri::command]
+fn load_hosts() -> Result<Vec<Host>, String> {
+    match std::fs::read_to_string(hosts_path()) {
+        // JSON inválido é erro: o front não salva por cima e os hosts do usuário não se perdem
+        Ok(text) => serde_json::from_str::<HostsFile>(&text).map(|f| f.hosts).map_err(|e| format!("hosts.json inválido: {e}")),
+        Err(_) => Ok(Vec::new()),
+    }
+}
+
+#[tauri::command]
+fn save_hosts(hosts: Vec<Host>) -> Result<(), String> {
+    let path = hosts_path();
+    std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&HostsFile { hosts }).map_err(|e| e.to_string())?;
+    // grava num temporário e renomeia: uma queda no meio não deixa o arquivo pela metade
+    let tmp = path.with_extension("json.tmp");
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    // já nasce 600: a lista de servidores não fica legível para outros usuários nem por um instante
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&tmp).map_err(|e| e.to_string())?;
+    file.write_all((text + "\n").as_bytes()).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        // `mode` só vale na criação: um .tmp que sobrou de antes mantém a permissão antiga
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
+    }
+    drop(file);
+    std::fs::rename(tmp, path).map_err(|e| e.to_string())
+}
+
+/// Valor que vira argumento do ssh: vazio, com espaço ou começando com "-" (viraria opção, ex.: -oProxyCommand) é recusado.
+fn valid_ssh_arg(s: &str) -> bool {
+    !s.is_empty() && !s.starts_with('-') && !s.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// argv do ssh para o host. Roda sem shell no meio: nada aqui é interpretado.
+fn ssh_argv(h: &Host) -> Result<Vec<String>, String> {
+    let filled = |o: &Option<String>| o.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(String::from);
+    let host = h.host.trim();
+    if !valid_ssh_arg(host) {
+        return Err(format!("host inválido: {host:?}"));
+    }
+    let mut argv = vec!["ssh".to_string()];
+    if let Some(port) = h.port {
+        argv.extend(["-p".into(), port.to_string()]);
+    }
+    if let Some(key) = filled(&h.identity_file) {
+        argv.extend(["-i".into(), key]);
+    }
+    argv.push("--".into());
+    match filled(&h.user) {
+        Some(user) if !valid_ssh_arg(&user) || user.contains('@') => return Err(format!("usuário inválido: {user:?}")),
+        Some(user) => argv.push(format!("{user}@{host}")),
+        None => argv.push(host.into()),
+    }
+    Ok(argv)
+}
+
+#[tauri::command]
+fn ssh_command(host: Host) -> Result<Vec<String>, String> {
+    ssh_argv(&host)
+}
+
+/// `*` e `?` só no último pedaço do caminho, que é como o Include costuma ser usado (ex.: ~/.ssh/config.d/*).
+fn wildcard(pat: &[u8], s: &[u8]) -> bool {
+    match (pat.first(), s.first()) {
+        (None, _) => s.is_empty(),
+        (Some(b'*'), _) => wildcard(&pat[1..], s) || (!s.is_empty() && wildcard(pat, &s[1..])),
+        (Some(b'?'), Some(_)) => wildcard(&pat[1..], &s[1..]),
+        (Some(p), Some(c)) if p == c => wildcard(&pat[1..], &s[1..]),
+        _ => false,
+    }
+}
+
+fn expand_include(arg: &str, ssh_dir: &std::path::Path, home: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let path = match arg.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None => ssh_dir.join(arg), // join com caminho absoluto devolve o próprio caminho
+    };
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    if !name.contains(['*', '?']) {
+        return vec![path];
+    }
+    let Some(Ok(entries)) = path.parent().map(std::fs::read_dir) else { return Vec::new() };
+    let mut found: Vec<_> = entries.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| wildcard(name.as_bytes(), n.as_bytes()))).collect();
+    found.sort();
+    found
+}
+
+/// Aliases das linhas `Host` do arquivo e dos que ele inclui. Padrões (com * ? !) não são hosts de verdade e ficam de fora.
+fn collect_ssh_hosts(file: &std::path::Path, ssh_dir: &std::path::Path, home: &std::path::Path, depth: u8, out: &mut Vec<String>) {
+    let Ok(text) = std::fs::read_to_string(file) else { return };
+    for line in text.lines() {
+        let line = line.trim();
+        let (key, rest) = line.split_once(|c: char| c.is_whitespace() || c == '=').unwrap_or((line, ""));
+        let args = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '=').split_whitespace().map(|a| a.trim_matches('"'));
+        match key.to_ascii_lowercase().as_str() {
+            "host" => {
+                for alias in args.filter(|a| !a.contains(['*', '?', '!']) && valid_ssh_arg(a)) {
+                    if !out.iter().any(|h| h == alias) {
+                        out.push(alias.to_string());
+                    }
+                }
+            }
+            "include" if depth < 8 => {
+                for arg in args {
+                    for inc in expand_include(arg, ssh_dir, home) {
+                        collect_ssh_hosts(&inc, ssh_dir, home, depth + 1, out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[tauri::command]
+fn ssh_config_hosts() -> Vec<String> {
+    let home = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    let ssh_dir = home.join(".ssh");
+    let mut out = Vec::new();
+    collect_ssh_hosts(&ssh_dir.join("config"), &ssh_dir, &home, 0, &mut out);
+    out
 }
 
 /// Tira de `pending` o maior prefixo UTF-8 completo; um caractere cortado no fim da leitura fica para a próxima.
@@ -160,9 +314,20 @@ fn pty_spawn(
             pending.extend_from_slice(&buf[..n]);
             let _ = app.emit(&format!("pty-data-{id}"), take_utf8(&mut pending));
         }
-        let _ = app.emit(&format!("pty-exit-{id}"), ());
+        let _ = app.emit(&format!("pty-exit-{id}"), exit_code(&app, id));
     });
     Ok(())
+}
+
+/// Código de saída do processo do painel. O fim da leitura pode chegar um pouco antes do processo terminar: espera até 1s.
+fn exit_code(app: &AppHandle, id: u32) -> Option<u32> {
+    for _ in 0..20 {
+        if let Some(status) = app.state::<Sessions>().0.lock().unwrap().get_mut(&id)?.child.try_wait().ok()? {
+            return Some(status.exit_code());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    None
 }
 
 #[tauri::command]
@@ -286,7 +451,7 @@ fn main() {
     }
     tauri::Builder::default()
         .manage(Sessions::default())
-        .invoke_handler(tauri::generate_handler![load_config, save_config, system_language, startup_command, claude_integration, set_claude_integration, open_url, copy_text, pty_spawn, pty_write, pty_resize, pty_kill])
+        .invoke_handler(tauri::generate_handler![load_config, save_config, load_hosts, save_hosts, ssh_command, ssh_config_hosts, system_language, startup_command, claude_integration, set_claude_integration, open_url, copy_text, pty_spawn, pty_write, pty_resize, pty_kill])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Tillus");
 }
@@ -354,6 +519,63 @@ mod tests {
         set_tillus_hooks(&mut vazio, true).unwrap();
         set_tillus_hooks(&mut vazio, false).unwrap();
         assert_eq!(vazio, serde_json::json!({ "model": "opus" }));
+    }
+
+    #[test]
+    fn argv_do_ssh() {
+        let h = Host { name: "x".into(), host: " srv.local ".into(), user: Some("root".into()), port: Some(2222), identity_file: Some("~/.ssh/k".into()), group: None };
+        assert_eq!(ssh_argv(&h).unwrap(), ["ssh", "-p", "2222", "-i", "~/.ssh/k", "--", "root@srv.local"]);
+        let so_host = Host { host: "srv".into(), user: Some(" ".into()), identity_file: Some(String::new()), ..Host::default() };
+        assert_eq!(ssh_argv(&so_host).unwrap(), ["ssh", "--", "srv"]);
+    }
+
+    #[test]
+    fn ssh_recusa_argumento_que_vira_opcao() {
+        for host in ["-oProxyCommand=sh", "", "a b", "a\nb"] {
+            assert!(ssh_argv(&Host { host: host.into(), ..Host::default() }).is_err(), "{host:?}");
+        }
+        for user in ["-l", "a@b", "a b"] {
+            assert!(ssh_argv(&Host { host: "srv".into(), user: Some(user.into()), ..Host::default() }).is_err(), "{user:?}");
+        }
+    }
+
+    #[test]
+    fn hosts_json_sem_campos_opcionais() {
+        let f: HostsFile = serde_json::from_str(r#"{"hosts":[{"name":"a","host":"b"}]}"#).unwrap();
+        assert_eq!(f.hosts, [Host { name: "a".into(), host: "b".into(), ..Host::default() }]);
+        assert_eq!(serde_json::to_string(&f.hosts[0]).unwrap(), r#"{"name":"a","host":"b"}"#);
+    }
+
+    #[test]
+    fn coringa_do_include() {
+        assert!(wildcard(b"*.conf", b"work.conf"));
+        assert!(wildcard(b"*", b"x"));
+        assert!(wildcard(b"h?st", b"host"));
+        assert!(!wildcard(b"*.conf", b"work.conf.bak"));
+    }
+
+    #[test]
+    fn hosts_do_ssh_config_com_include() {
+        let dir = std::env::temp_dir().join(format!("tillus-ssh-{}", std::process::id()));
+        let ssh = dir.join(".ssh");
+        std::fs::create_dir_all(ssh.join("config.d")).unwrap();
+        std::fs::write(ssh.join("config"), "Host *\n  ServerAliveInterval 30\nHost prod staging\n  User deploy\nhost=db\nInclude config.d/*\nInclude ~/.ssh/nao-existe\nHost prod !bad -x\n").unwrap();
+        std::fs::write(ssh.join("config.d/work"), "Host \"work-vm\" bastion-?\n").unwrap();
+        let mut out = Vec::new();
+        collect_ssh_hosts(&ssh.join("config"), &ssh, &dir, 0, &mut out);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(out, ["prod", "staging", "db", "work-vm"]);
+    }
+
+    #[test]
+    fn include_recursivo_para() {
+        let dir = std::env::temp_dir().join(format!("tillus-loop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("config"), "Host a\nInclude config\n").unwrap();
+        let mut out = Vec::new();
+        collect_ssh_hosts(&dir.join("config"), &dir, &dir, 0, &mut out);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(out, ["a"]);
     }
 
     #[test]

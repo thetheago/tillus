@@ -11,6 +11,7 @@ import "./style.css";
 import { Pane, type PaneActions } from "./pane";
 import { getTheme, themes, xtermTheme } from "./themes";
 import { setLanguage, t, translatePage } from "./i18n";
+import { initHosts } from "./hosts";
 
 type Config = {
   theme: string;
@@ -24,6 +25,8 @@ type Config = {
 };
 
 type Tab = { root: HTMLElement; button: HTMLElement; focused?: Pane; name?: string };
+/** Sessão que abre rodando um comando em vez do shell (ex.: ssh de um host salvo). */
+type Launch = { command: string[]; name: string };
 
 const defaultKeys: Record<string, string> = {
   newTab: "Ctrl+Shift+T",
@@ -87,12 +90,12 @@ const actions: PaneActions = {
   claudeChanged: (p) => updateTab(tabOf(p.el)),
 };
 
-/** `from`: painel cujo diretório atual o novo herda. */
-function newPane(from?: Pane): Pane {
-  const command = startupCommand;
+/** `from`: painel cujo diretório atual o novo herda. `launch`: comando no lugar do shell. */
+function newPane(from?: Pane, launch?: Launch): Pane {
+  const command = launch?.command ?? startupCommand;
   startupCommand = null;
   const p = new Pane(
-    { fontFamily: config.fontFamily, fontSize: termFontSize(), theme: termTheme, shell: config.shell, command, cwdFrom: from?.id },
+    { fontFamily: config.fontFamily, fontSize: termFontSize(), theme: termTheme, shell: config.shell, command, cwdFrom: from?.id, keepOnError: !!launch },
     actions,
   );
   panes.set(p.el, p);
@@ -142,7 +145,7 @@ function setClaude(el: HTMLElement | SVGElement, state: string | undefined) {
   else delete el.dataset.claude;
 }
 
-function newTab() {
+function newTab(launch?: Launch) {
   const root = document.createElement("div");
   root.className = "tab-root";
   workspace.append(root);
@@ -156,7 +159,7 @@ function newTab() {
     <button title="${t("closeSession")}"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`;
   sessionsEl.append(button);
 
-  const tab: Tab = { root, button };
+  const tab: Tab = { root, button, name: launch?.name };
   tabs.push(tab);
   button.addEventListener("click", (e) => {
     if (!(e.target as HTMLElement).isContentEditable) selectTab(tab);
@@ -173,7 +176,7 @@ function newTab() {
   button.addEventListener("auxclick", (e) => e.button === 1 && closeTab(tab));
   dragToReorder(button);
 
-  const p = newPane(current?.focused); // current ainda é a aba de onde ela foi aberta
+  const p = newPane(current?.focused, launch); // current ainda é a aba de onde ela foi aberta
   root.append(p.el);
   tab.focused = p;
   p.el.classList.add("focused");
@@ -391,7 +394,7 @@ function switchTab(step: number) {
 }
 
 const commands: Record<string, () => void> = {
-  newTab,
+  newTab: () => newTab(),
   closePane: () => current?.focused && closePane(current.focused),
   splitRight: () => current?.focused && split(current.focused, "row"),
   splitDown: () => current?.focused && split(current.focused, "column"),
@@ -428,7 +431,9 @@ window.addEventListener(
   true,
 );
 
-document.getElementById("new-tab")!.addEventListener("click", newTab);
+document.getElementById("new-tab")!.addEventListener("click", () => newTab());
+// sem await: a lista de hosts não segura o primeiro terminal
+initHosts({ connect: (command, name) => newTab({ command, name }), showMenu });
 document.querySelectorAll<HTMLElement>("[data-cmd]").forEach((b) => b.addEventListener("click", () => commands[b.dataset.cmd!]()));
 const win = getCurrentWindow();
 const windowControls: Record<string, () => Promise<void>> = {
