@@ -73,7 +73,7 @@ svg {
   padding: 0 6px 8px;
   font: 600 13px "JetBrains Mono", monospace;
 }
-#sessions { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; }
+#sessions { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-height: 60px; overflow-y: auto; }
 .session {
   display: flex;
   align-items: center;
@@ -119,6 +119,48 @@ svg {
 .session:hover button { opacity: 1; }
 .session button:hover { background: var(--hover); color: var(--fg); }
 .session button svg { width: 12px; height: 12px; }
+/* ---- hosts ---- */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 10px 6px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.section-head [hidden] { display: none; }
+#hosts { display: flex; flex-direction: column; gap: 1px; flex: 0 1 auto; max-height: 45%; overflow-y: auto; }
+.hosts-note { margin: 0; padding: 4px 6px 8px; font-size: 11px; line-height: 1.4; color: var(--faint); }
+.host-group {
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+}
+.host-group:hover { background: var(--hover); }
+.host-group svg { width: 12px; height: 12px; transition: transform 0.15s; }
+.host-group[aria-expanded="true"] svg { transform: rotate(90deg); }
+.host-group span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.host-group small { color: var(--faint); font-size: 10.5px; }
+.host { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.host:hover { background: var(--hover); }
+.host > svg { flex-shrink: 0; color: var(--faint); }
+.host:hover > svg { color: var(--accent); }
+.host .meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.host .name, .host small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.host .name { color: var(--muted); }
+.host:hover .name { color: var(--fg); }
+.host small { font-size: 10.5px; color: var(--faint); }
+
 .hint { white-space: pre-line; padding: 0 6px; font-size: 11px; line-height: 1.5; color: var(--faint); }
 
 /* ---- topo ---- */
@@ -232,6 +274,29 @@ svg {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 .popover[hidden] { display: none; }
+#host-form { left: 10px; right: auto; gap: 12px; }
+.field input.text {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: none;
+  background: var(--hover);
+  color: var(--fg);
+  font: 500 12.5px "Inter", system-ui, sans-serif;
+  user-select: text;
+}
+.field input.text::placeholder { color: var(--faint); }
+.field input.text:focus { border-color: var(--accent); }
+.field-row { display: flex; gap: 8px; }
+.field-row .field { flex: 1; min-width: 0; }
+.field-row .field.port { flex: 0 0 72px; }
+.form-error { margin: 0; font-size: 11.5px; color: var(--claude-ask); }
+.form-error[hidden] { display: none; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.form-actions button { padding: 6px 12px; border-radius: 6px; font: 600 12px "Inter", system-ui, sans-serif; color: var(--muted); }
+.form-actions button:hover { background: var(--hover); color: var(--fg); }
+.form-actions .primary { background: var(--accent); color: var(--bg); }
+.form-actions .primary:hover { background: color-mix(in srgb, var(--accent) 85%, var(--fg)); color: var(--bg); }
 .popover h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .field { display: flex; flex-direction: column; gap: 8px; color: var(--muted); }
 .field > span { display: flex; justify-content: space-between; }
