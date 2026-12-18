@@ -14,6 +14,7 @@ export type HostsDeps = {
 const SSH_CONFIG_GROUP = "~/.ssh/config";
 const COLLAPSED_KEY = "tillus.collapsedHostGroups";
 
+const section = document.getElementById("hosts-section")!;
 const listEl = document.getElementById("hosts")!;
 const form = document.getElementById("host-form") as HTMLFormElement;
 const formTitle = document.getElementById("host-form-title")!;
@@ -38,7 +39,7 @@ function readCollapsed(): string[] {
   }
 }
 
-export async function initHosts(d: HostsDeps) {
+export function initHosts(d: HostsDeps) {
   deps = d;
   newHostButton.addEventListener("click", () => openForm());
   form.addEventListener("submit", (e) => {
@@ -48,7 +49,13 @@ export async function initHosts(d: HostsDeps) {
   form.querySelector("[data-action=cancel]")!.addEventListener("click", closeForm);
   form.addEventListener("keydown", (e) => e.key === "Escape" && closeForm());
   window.addEventListener("pointerdown", (e) => form.contains(e.target as Node) || newHostButton.contains(e.target as Node) || closeForm(), true);
+}
 
+/** Só lê o hosts.json e o ~/.ssh/config quando a seção está ligada nas configurações. */
+export async function showHosts(on: boolean) {
+  section.hidden = !on;
+  if (!on) return;
+  loadError = undefined;
   const [hosts, aliases] = await Promise.all([
     invoke<Host[]>("load_hosts").catch((e) => {
       loadError = String(e);

@@ -95,6 +95,7 @@ As configurações ficam em `~/.config/tillus/config.json`. Todos os campos são
   "fontSize": 13,
   "opacity": 0.92,
   "padding": 6,
+  "showHosts": false,
   "shell": null,
   "keybindings": { "splitDown": "Ctrl+Shift+D" }
 }

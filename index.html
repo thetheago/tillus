@@ -14,13 +14,15 @@
         </button>
       </div>
       <div id="sessions"></div>
-      <div class="section-head">
-        <span data-i18n="hosts"></span>
-        <button id="new-host" class="icon small" data-i18n-title="newHost">
-          <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
-        </button>
+      <div id="hosts-section" hidden>
+        <div class="section-head">
+          <span data-i18n="hosts"></span>
+          <button id="new-host" class="icon small" data-i18n-title="newHost">
+            <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
+          </button>
+        </div>
+        <div id="hosts"></div>
       </div>
-      <div id="hosts"></div>
       <div class="hint" data-tauri-drag-region data-i18n="hint"></div>
     </nav>
     <div id="sidebar-divider" class="divider"></div>
@@ -78,6 +80,10 @@
         <label class="field toggle">
           <span data-i18n="claudeIntegration"></span>
           <input id="claude-integration" type="checkbox" />
+        </label>
+        <label class="field toggle">
+          <span data-i18n="showHosts"></span>
+          <input id="show-hosts" type="checkbox" />
         </label>
         <p class="field-label" data-i18n="theme"></p>
         <div id="theme-list"></div>

@@ -11,7 +11,7 @@ import "./style.css";
 import { Pane, type PaneActions } from "./pane";
 import { getTheme, themes, xtermTheme } from "./themes";
 import { setLanguage, t, translatePage } from "./i18n";
-import { initHosts } from "./hosts";
+import { initHosts, showHosts } from "./hosts";
 
 type Config = {
   theme: string;
@@ -20,6 +20,7 @@ type Config = {
   uiScale: number;
   opacity: number;
   padding: number;
+  showHosts: boolean;
   shell: string | null;
   keybindings: Record<string, string>;
 };
@@ -432,8 +433,9 @@ window.addEventListener(
 );
 
 document.getElementById("new-tab")!.addEventListener("click", () => newTab());
-// sem await: a lista de hosts não segura o primeiro terminal
 initHosts({ connect: (command, name) => newTab({ command, name }), showMenu });
+// sem await: a lista de hosts não segura o primeiro terminal
+showHosts(config.showHosts);
 document.querySelectorAll<HTMLElement>("[data-cmd]").forEach((b) => b.addEventListener("click", () => commands[b.dataset.cmd!]()));
 const win = getCurrentWindow();
 const windowControls: Record<string, () => Promise<void>> = {
@@ -448,6 +450,7 @@ const settingsButton = document.getElementById("settings-button")!;
 const fontSizeInput = document.getElementById("font-size") as HTMLInputElement;
 const uiScaleInput = document.getElementById("ui-scale") as HTMLInputElement;
 const opacityInput = document.getElementById("opacity") as HTMLInputElement;
+const showHostsInput = document.getElementById("show-hosts") as HTMLInputElement;
 const themeList = document.getElementById("theme-list")!;
 getVersion().then((v) => (document.getElementById("version")!.textContent = `Tillus ${v}`));
 const claudeInput = document.getElementById("claude-integration") as HTMLInputElement;
@@ -458,6 +461,7 @@ function renderSettings() {
   fontSizeInput.value = String(config.fontSize);
   uiScaleInput.value = String(config.uiScale);
   opacityInput.value = String(config.opacity);
+  showHostsInput.checked = config.showHosts;
   document.getElementById("font-size-value")!.textContent = `${config.fontSize}px`;
   document.getElementById("ui-scale-value")!.textContent = `${Math.round(config.uiScale * 100)}%`;
   document.getElementById("opacity-value")!.textContent = `${Math.round(config.opacity * 100)}%`;
@@ -485,6 +489,10 @@ for (const [name, theme] of Object.entries(themes)) {
 fontSizeInput.oninput = () => updateConfig({ fontSize: Number(fontSizeInput.value) });
 uiScaleInput.oninput = () => updateConfig({ uiScale: Number(uiScaleInput.value) });
 opacityInput.oninput = () => updateConfig({ opacity: Number(opacityInput.value) });
+showHostsInput.onchange = () => {
+  updateConfig({ showHosts: showHostsInput.checked });
+  showHosts(config.showHosts);
+};
 // a integração vive nos hooks do ~/.claude/settings.json, não na config do Tillus
 claudeInput.onchange = async () => {
   try {

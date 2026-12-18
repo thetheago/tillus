@@ -25,6 +25,7 @@ struct Config {
     ui_scale: f32,
     opacity: f32,
     padding: u16,
+    show_hosts: bool,
     shell: Option<String>,
     keybindings: HashMap<String, String>,
 }
@@ -38,6 +39,7 @@ impl Default for Config {
             ui_scale: 1.0,
             opacity: 0.92,
             padding: 6,
+            show_hosts: false,
             shell: None,
             keybindings: HashMap::new(),
         }
