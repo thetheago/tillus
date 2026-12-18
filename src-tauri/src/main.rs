@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 struct Session {
     master: Box<dyn MasterPty + Send>,
@@ -442,7 +443,66 @@ fn copy_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
     app.run_on_main_thread(move || gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).set_text(&text)).map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+struct Release {
+    version: String,
+    notes: String,
+}
+
+async fn find_update(app: &AppHandle) -> Result<Option<Update>, String> {
+    app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<Release>, String> {
+    Ok(find_update(&app).await?.map(|u| Release { version: u.version, notes: u.body.unwrap_or_default() }))
+}
+
+/// A atualização fica na pasta do usuário, para não pedir senha. O /usr/bin/tillus do .deb passa a vez para ela (ver `run_updated`).
+fn updated_binary() -> std::path::PathBuf {
+    let dir = std::env::var("XDG_DATA_HOME").unwrap_or_else(|_| format!("{}/.local/share", std::env::var("HOME").unwrap_or_default()));
+    std::path::PathBuf::from(dir).join("tillus/tillus")
+}
+
+fn save_updated_binary(binary: &std::path::Path, bytes: &[u8], version: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(binary.parent().unwrap())?;
+    // temporário + rename: o binário em uso não pode ser sobrescrito, e uma queda no meio não deixa um pela metade
+    let tmp = binary.with_extension("tmp");
+    std::fs::write(&tmp, bytes)?;
+    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
+    std::fs::rename(tmp, binary)?;
+    std::fs::write(binary.with_extension("version"), version)
+}
+
+/// Troca este processo pela versão atualizada, se ela for mais nova. Um .deb mais novo que ela continua valendo.
+fn run_updated(current: &semver::Version) {
+    use std::os::unix::process::CommandExt;
+    let binary = updated_binary();
+    let Ok(version) = std::fs::read_to_string(binary.with_extension("version")) else { return };
+    if version.parse().is_ok_and(|v| *current < v) {
+        // só retorna se falhar: aí segue com a versão instalada
+        let error = std::process::Command::new(binary).args(std::env::args_os().skip(1)).exec();
+        eprintln!("tillus: não abriu a versão atualizada ({error})");
+    }
+}
+
+/// Baixa, confere a assinatura e guarda o binário novo.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let update = find_update(&app).await?.ok_or("nenhuma atualização disponível")?;
+    let bytes = update.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    save_updated_binary(&updated_binary(), &bytes, &update.version).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn restart(app: AppHandle) {
+    app.restart()
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    run_updated(&context.package_info().version);
     // aberto via x-terminal-emulator, o WM_CLASS viraria esse nome e não casaria com o StartupWMClass do .desktop
     #[cfg(target_os = "linux")]
     gtk::glib::set_prgname(Some("tillus"));
@@ -452,9 +512,10 @@ fn main() {
         std::env::set_var("WEBKIT_FORCE_VBLANK_TIMER", "1");
     }
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Sessions::default())
-        .invoke_handler(tauri::generate_handler![load_config, save_config, load_hosts, save_hosts, ssh_command, ssh_config_hosts, system_language, startup_command, claude_integration, set_claude_integration, open_url, copy_text, pty_spawn, pty_write, pty_resize, pty_kill])
-        .run(tauri::generate_context!())
+        .invoke_handler(tauri::generate_handler![load_config, save_config, load_hosts, save_hosts, ssh_command, ssh_config_hosts, system_language, startup_command, claude_integration, set_claude_integration, open_url, copy_text, check_update, install_update, restart, pty_spawn, pty_write, pty_resize, pty_kill])
+        .run(context)
         .expect("erro ao iniciar o Tillus");
 }
 
@@ -479,6 +540,19 @@ mod tests {
     #[test]
     fn config_invalida_cai_no_padrao() {
         assert_eq!(parse_config("{ quebrado"), Config::default());
+    }
+
+    #[test]
+    fn atualizacao_troca_o_binario_e_a_versao() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("tillus-upd-{}", std::process::id()));
+        let binary = dir.join("tillus/tillus");
+        save_updated_binary(&binary, b"velho", "0.1.0").unwrap();
+        save_updated_binary(&binary, b"novo", "0.2.0").unwrap();
+        let mode = std::fs::metadata(&binary).unwrap().permissions().mode() & 0o777;
+        let (content, version) = (std::fs::read(&binary).unwrap(), std::fs::read_to_string(binary.with_extension("version")).unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((content.as_slice(), version.as_str(), mode), (&b"novo"[..], "0.2.0", 0o755));
     }
 
     #[test]

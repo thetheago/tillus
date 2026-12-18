@@ -52,11 +52,13 @@ A ideia veio do [semaphore](https://github.com/lucianodiisouza/semaphore), do [p
 
 ## Instalação
 
-Baixe o `.deb` (ou gere você mesmo, veja abaixo) e instale:
+Baixe o `.deb` em [Releases](https://github.com/thetheago/tillus/releases/latest) (ou gere você mesmo, veja abaixo) e instale:
 
 ```sh
 sudo apt install ./out/Tillus_*.deb
 ```
+
+Ao abrir, o Tillus verifica se há versão nova e pergunta se você quer atualizar: Enter ou Y atualiza, N dispensa. Não pede senha: a versão nova fica em `~/.local/share/tillus`.
 
 Para deixar como terminal padrão:
 
@@ -114,6 +116,17 @@ make deb
 Isso gera `out/Tillus_<versão>_amd64.deb` e roda os testes do Rust no caminho.
 
 Para mexer só no frontend (TypeScript + Vite), rode `npm install` e depois `npm run build`.
+
+## Publicar uma versão
+
+Na `main` atualizada, o `npm version` troca a versão, faz o commit e cria a tag. O push da tag faz o CI compilar, assinar e publicar o `.deb`, com os commits `feat:` e `fix:` como changelog:
+
+```sh
+npm version minor   # ou patch
+git push --follow-tags
+```
+
+A chave de assinatura fica no secret `TAURI_SIGNING_PRIVATE_KEY` do repositório.
 
 ## Estrutura do projeto
 

@@ -52,11 +52,13 @@ The idea came from [semaphore](https://github.com/lucianodiisouza/semaphore), by
 
 ## Install
 
-Download the `.deb` (or build it yourself, below) and install it:
+Download the `.deb` from [Releases](https://github.com/thetheago/tillus/releases/latest) (or build it yourself, below) and install it:
 
 ```sh
 sudo apt install ./out/Tillus_*.deb
 ```
+
+On startup, Tillus checks for a new release and offers to update: Enter or Y updates, N dismisses. No password needed: the new version lives in `~/.local/share/tillus`.
 
 To make it your default terminal:
 
@@ -95,6 +97,7 @@ Settings are saved to `~/.config/tillus/config.json`. Every field is optional:
   "fontSize": 13,
   "opacity": 0.92,
   "padding": 6,
+  "showHosts": false,
   "shell": null,
   "keybindings": { "splitDown": "Ctrl+Shift+D" }
 }
@@ -113,6 +116,17 @@ make deb
 This produces `out/Tillus_<version>_amd64.deb` and runs the Rust tests along the way.
 
 To work on the frontend alone (TypeScript + Vite), run `npm install`, then `npm run build`.
+
+## Releasing
+
+On an up-to-date `main`, `npm version` bumps the version, commits, and creates the tag. Pushing the tag makes CI build, sign, and publish the `.deb`, with the `feat:` and `fix:` commits as the changelog:
+
+```sh
+npm version minor   # or patch
+git push --follow-tags
+```
+
+The signing key lives in the `TAURI_SIGNING_PRIVATE_KEY` repository secret.
 
 ## Project layout
 

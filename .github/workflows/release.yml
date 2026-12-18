@@ -1,0 +1,43 @@
+# Tag vX.Y.Z: compila, assina e publica o .deb, o binário e o latest.json que o Tillus consulta ao abrir.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publicar .deb
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # o changelog precisa da tag anterior
+          persist-credentials: false
+      - name: Conferir se a tag bate com o package.json
+        run: test "$TAG" = "v$(jq -r .version package.json)"
+      - uses: docker/setup-buildx-action@v4
+      - run: docker buildx build --output out .
+      # o Tillus se atualiza só com o binário; o .deb é para a primeira instalação
+      - run: dpkg-deb -x out/*.deb pkg && cp pkg/usr/bin/tillus tillus-linux-x86_64
+      - run: npm ci
+      - name: Assinar
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npx tauri signer sign tillus-linux-x86_64
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+          git log --no-merges --format='%s' "${previous:+$previous..}$TAG" | sed -nE 's/^(feat|fix): /- /p' > notes.md
+          jq -n --arg version "${TAG#v}" --rawfile notes notes.md --rawfile signature tillus-linux-x86_64.sig \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/tillus-linux-x86_64" \
+            '{$version, $notes, platforms: {"linux-x86_64": {$signature, $url}}}' > latest.json
+          gh release create "$TAG" out/*.deb tillus-linux-x86_64 latest.json --verify-tag --title "Tillus ${TAG#v}" --notes-file notes.md

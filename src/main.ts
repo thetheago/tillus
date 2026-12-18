@@ -12,6 +12,7 @@ import { Pane, type PaneActions } from "./pane";
 import { getTheme, themes, xtermTheme } from "./themes";
 import { setLanguage, t, translatePage } from "./i18n";
 import { initHosts, showHosts } from "./hosts";
+import { checkUpdate } from "./update";
 
 type Config = {
   theme: string;
@@ -46,6 +47,7 @@ const defaultKeys: Record<string, string> = {
 const config = await invoke<Config>("load_config");
 // `tillus -e cmd`: só o primeiro terminal roda o comando, os seguintes abrem o shell
 let startupCommand = await invoke<string[] | null>("startup_command");
+const openedWithCommand = startupCommand !== null;
 let termTheme = xtermTheme(getTheme(config.theme));
 setLanguage(await invoke<string>("system_language"));
 translatePage();
@@ -516,3 +518,5 @@ window.addEventListener(
 // o xterm mede a célula ao abrir: a fonte precisa estar carregada antes
 await document.fonts.load(`${config.fontSize}px "${config.fontFamily}"`);
 newTab();
+// sem await: a rede não segura o terminal. Com `-e`, reiniciar rodaria o comando de novo, então não oferece
+if (!openedWithCommand) checkUpdate().catch((e) => console.error("tillus: não verificou atualização", e));
