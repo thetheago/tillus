@@ -19,6 +19,29 @@ const en = {
   hint: "Ctrl+Shift+T new session\nCtrl+Alt+R / D split\nCtrl+Shift+W close terminal",
   oneTerminal: "1 terminal",
   terminals: "{n} terminals",
+  hosts: "Hosts",
+  newHost: "New host",
+  editHost: "Edit host",
+  hostName: "Name",
+  hostAddress: "Address",
+  hostUser: "User",
+  hostPort: "Port",
+  hostKey: "Private key file",
+  hostGroup: "Group",
+  save: "Save",
+  cancel: "Cancel",
+  connect: "Connect",
+  connectTo: "Connect to {n}",
+  edit: "Edit",
+  duplicate: "Duplicate",
+  remove: "Remove",
+  copyToTillus: "Copy to Tillus hosts",
+  noHosts: "No hosts yet. Use + to add one.",
+  hostsInvalid: "hosts.json is invalid: fix it to see your hosts.",
+  invalidHost: "Address can't be empty, have spaces or start with \"-\".",
+  invalidUser: "User can't have spaces or \"@\", or start with \"-\".",
+  invalidPort: "Port must be a number from 1 to 65535.",
+  connectionEnded: "[connection closed: Enter reconnects, any other key closes]",
 };
 
 const pt: typeof en = {
@@ -42,6 +65,29 @@ const pt: typeof en = {
   hint: "Ctrl+Shift+T nova sessão\nCtrl+Alt+R / D dividir\nCtrl+Shift+W fechar terminal",
   oneTerminal: "1 terminal",
   terminals: "{n} terminais",
+  hosts: "Hosts",
+  newHost: "Novo host",
+  editHost: "Editar host",
+  hostName: "Nome",
+  hostAddress: "Endereço",
+  hostUser: "Usuário",
+  hostPort: "Porta",
+  hostKey: "Arquivo da chave privada",
+  hostGroup: "Grupo",
+  save: "Salvar",
+  cancel: "Cancelar",
+  connect: "Conectar",
+  connectTo: "Conectar em {n}",
+  edit: "Editar",
+  duplicate: "Duplicar",
+  remove: "Remover",
+  copyToTillus: "Copiar para os hosts do Tillus",
+  noHosts: "Nenhum host ainda. Use + para adicionar.",
+  hostsInvalid: "hosts.json inválido: corrija para ver seus hosts.",
+  invalidHost: "O endereço não pode ser vazio, ter espaços ou começar com \"-\".",
+  invalidUser: "O usuário não pode ter espaços, \"@\" ou começar com \"-\".",
+  invalidPort: "A porta deve ser um número de 1 a 65535.",
+  connectionEnded: "[conexão encerrada: Enter reconecta, outra tecla fecha]",
 };
 
 export type Key = keyof typeof en;
@@ -53,7 +99,7 @@ export function setLanguage(lang: string) {
   strings = lang.toLowerCase().startsWith("pt") ? pt : en;
 }
 
-export function t(key: Key, n?: number): string {
+export function t(key: Key, n?: number | string): string {
   return strings[key].replace("{n}", String(n));
 }
 
