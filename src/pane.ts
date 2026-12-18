@@ -61,6 +61,8 @@ export class Pane {
     });
     const host = this.el.querySelector<HTMLElement>(".term-host")!;
     this.term.open(host);
+    // no WebKitGTK o acento chega como keydown 229 sem composição: o xterm reenviava todo o texto acumulado no textarea
+    host.addEventListener("keydown", (e) => e.keyCode === 229 && !e.isComposing && (this.term.textarea!.value = ""), true);
     this.term.textarea?.addEventListener("focus", () => actions.focus(this));
     this.term.onTitleChange((title) => {
       this.title = title || "Terminal";
